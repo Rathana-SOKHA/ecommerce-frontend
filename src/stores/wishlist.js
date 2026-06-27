@@ -1,0 +1,33 @@
+import { defineStore } from "pinia";
+import api from "../api/axios";
+
+export const useWishlistStore = defineStore("wishlist", {
+  state: () => ({
+    items: [],
+  }),
+
+  getters: {
+    count: (state) => state.items.length,
+  },
+
+  actions: {
+    async fetchWishlist() {
+      const res = await api.get("/wishlist");
+      this.items = res.data.data || res.data.items || [];
+    },
+
+    async addToWishlist(productId) {
+      await api.post("/wishlist", {
+        product_id: productId,
+      });
+
+      this.fetchWishlist();
+    },
+
+    async removeFromWishlist(productId) {
+      await api.delete(`/wishlist/${productId}`);
+
+      this.fetchWishlist();
+    },
+  },
+});
