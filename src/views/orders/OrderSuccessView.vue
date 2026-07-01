@@ -10,6 +10,7 @@ const router = useRouter();
 
 const orderId = route.query.orderId || null;
 const paymentMethod = route.query.method || 'cod';
+const hasReceipt = route.query.receipt === '1';
 
 const paymentLabel = computed(() => {
   return paymentMethod === 'qr' ? t('orderSuccess.paymentQrValue') : t('orderSuccess.paymentValue');
@@ -99,14 +100,24 @@ const isQrPayment = computed(() => paymentMethod === 'qr');
           </button>
         </div>
 
-        <!-- QR payment pending note -->
-        <p v-if="isQrPayment" class="pending-note">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 16v-4M12 8h.01" />
-          </svg>
-          {{ t('orderSuccess.qrPendingNote') }}
-        </p>
+        <!-- QR payment status -->
+        <div v-if="isQrPayment">
+          <!-- Receipt uploaded successfully -->
+          <p v-if="hasReceipt" class="receipt-uploaded-note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            {{ t('orderSuccess.receiptUploadedNote') }}
+          </p>
+          <!-- No receipt yet -->
+          <p v-else class="pending-note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 16v-4M12 8h.01" />
+            </svg>
+            {{ t('orderSuccess.qrPendingNote') }}
+          </p>
+        </div>
 
         <!-- Footer note -->
         <p class="footer-note">
@@ -323,6 +334,28 @@ const isQrPayment = computed(() => paymentMethod === 'qr');
 .pending-note svg {
   flex-shrink: 0;
   color: #f59e0b;
+}
+
+/* ─── Receipt Uploaded Note ─── */
+
+.receipt-uploaded-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #059669;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 10px 16px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  text-align: left;
+  font-weight: 500;
+}
+
+.receipt-uploaded-note svg {
+  flex-shrink: 0;
+  color: #10b981;
 }
 
 /* ─── Footer Note ─── */

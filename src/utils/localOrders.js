@@ -94,3 +94,19 @@ export function updateLocalOrderStatus(id, status) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
   }
 }
+
+/**
+ * Save a payment receipt to a local order.
+ * Stores the receipt as a base64 data URL.
+ * @param {string} id - Order ID
+ * @param {Object} receiptData - { fileName, data (base64), uploadedAt }
+ */
+export function updateLocalOrderReceipt(id, receiptData) {
+  const orders = getLocalOrders();
+  const order = orders.find((o) => o.id === id || o._id === id);
+  if (order) {
+    order.receipt = receiptData;
+    order.payment_status = 'receipt_uploaded';
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+  }
+}

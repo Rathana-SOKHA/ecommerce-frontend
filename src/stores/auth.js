@@ -32,6 +32,12 @@ export const useAuthStore = defineStore("auth", {
       localStorage.setItem("token", this.token);
     },
 
+    // SET TOKEN (used by Google OAuth callback)
+    setToken(token) {
+      this.token = token;
+      localStorage.setItem("token", token);
+    },
+
     // LOAD PROFILE
     async fetchProfile() {
       const res = await getProfile();

@@ -1,7 +1,7 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useAuthStore } from "../../stores/auth";
-import { updateProfile, changePassword } from "../../api/auth";
+import { updateProfile, changePassword, updateAvatar } from "../../api/auth";
 import MainLayout from "../../layouts/MainLayout.vue";
 import CartPopup from "../../components/common/CartPopup.vue";
 import { useI18n } from "vue-i18n";
@@ -10,6 +10,18 @@ const { t } = useI18n();
 const auth = useAuthStore();
 const loading = ref(false);
 const error = ref(null);
+
+// Get user avatar from multiple possible backend field names
+const userAvatar = computed(() => {
+  return auth.user?.avatar || auth.user?.profile_image || auth.user?.picture || auth.user?.avatar_url || null;
+});
+
+// Track broken image state for fallback
+const avatarError = ref(false);
+
+const onAvatarError = () => {
+  avatarError.value = true;
+};
 
 const showEditForm = ref(false);
 const showPasswordForm = ref(false);
@@ -29,6 +41,12 @@ const updating = ref(false);
 const changingPassword = ref(false);
 const passwordErrors = ref({});
 const popup = ref(null);
+
+// Avatar upload
+const fileInput = ref(null);
+const avatarFile = ref(null);
+const avatarPreview = ref('');
+const uploadingAvatar = ref(false);
 
 onMounted(async () => {
   loading.value = true;
@@ -58,6 +76,61 @@ const handleUpdateProfile = async () => {
   } finally {
     updating.value = false;
   }
+};
+
+const handleAvatarClick = () => {
+  fileInput.value?.click();
+};
+
+const handleAvatarFileSelect = (event) => {
+  const file = event.target?.files?.[0];
+  if (!file) return;
+
+  // Validate file type
+  if (!file.type.startsWith('image/')) {
+    window.showToast?.(t('profile.avatarInvalidType'), 'error');
+    return;
+  }
+
+  // Validate file size (max 5MB)
+  if (file.size > 5 * 1024 * 1024) {
+    window.showToast?.(t('profile.avatarTooLarge'), 'error');
+    return;
+  }
+
+  avatarFile.value = file;
+
+  // Create preview
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    avatarPreview.value = e.target?.result || '';
+  };
+  reader.readAsDataURL(file);
+};
+
+const handleUploadAvatar = async () => {
+  if (!avatarFile.value) return;
+
+  uploadingAvatar.value = true;
+  try {
+    const res = await updateAvatar(avatarFile.value);
+    await auth.fetchProfile();
+    avatarFile.value = null;
+    avatarPreview.value = '';
+    avatarError.value = false;
+    window.showToast?.(t('profile.avatarUpdated'), 'success');
+  } catch (err) {
+    const msg = err.response?.data?.message || t('profile.avatarUpdateFailed');
+    window.showToast?.(msg, 'error');
+  } finally {
+    uploadingAvatar.value = false;
+  }
+};
+
+const cancelAvatarUpload = () => {
+  avatarFile.value = null;
+  avatarPreview.value = '';
+  if (fileInput.value) fileInput.value.value = '';
 };
 
 const handleChangePassword = async () => {
@@ -107,7 +180,46 @@ const handleChangePassword = async () => {
 
       <div v-else>
         <div class="profile-header">
-          <div class="avatar">{{ auth.user?.name?.charAt(0)?.toUpperCase() }}</div>
+          <div class="avatar-wrapper">
+            <div class="avatar" @click="handleAvatarClick" title="Change avatar">
+              <img
+                v-if="avatarPreview"
+                :src="avatarPreview"
+                alt="Avatar preview"
+                class="avatar-img"
+              />
+              <img
+                v-else-if="userAvatar && !avatarError"
+                :src="userAvatar"
+                alt="Avatar"
+                class="avatar-img"
+                @error="onAvatarError"
+              />
+              <span v-else>{{ auth.user?.name?.charAt(0)?.toUpperCase() }}</span>
+              <div class="avatar-overlay">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+              </div>
+            </div>
+            <input
+              ref="fileInput"
+              type="file"
+              accept="image/*"
+              class="avatar-input-hidden"
+              @change="handleAvatarFileSelect"
+            />
+            <div class="avatar-upload-actions" v-if="avatarFile">
+              <button class="btn btn-primary btn-sm" :disabled="uploadingAvatar" @click="handleUploadAvatar">
+                <span v-if="uploadingAvatar" class="upload-spinner"></span>
+                <span v-else>{{ t('profile.uploadAvatar') }}</span>
+              </button>
+              <button class="btn btn-ghost btn-sm" :disabled="uploadingAvatar" @click="cancelAvatarUpload">
+                {{ t('profile.cancelUpload') }}
+              </button>
+            </div>
+          </div>
           <div>
             <h1>{{ auth.user?.name }}</h1>
             <p class="email">{{ auth.user?.email }}</p>
@@ -289,18 +401,84 @@ const handleChangePassword = async () => {
   margin-bottom: 32px;
 }
 
+.avatar-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
 .avatar {
-  width: 64px;
-  height: 64px;
+  position: relative;
+  width: 100px;
+  height: 100px;
   background: linear-gradient(135deg, var(--teal-600), var(--emerald-600));
   color: white;
-  border-radius: 18px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 26px;
+  font-size: 38px;
   font-weight: 700;
-  box-shadow: 0 8px 16px rgba(13, 148, 136, 0.18);
+  box-shadow: 0 8px 24px rgba(13, 148, 136, 0.2);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.avatar:hover {
+  transform: scale(1.05);
+  box-shadow: 0 12px 32px rgba(13, 148, 136, 0.3);
+}
+
+.avatar .avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.avatar-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  color: white;
+}
+
+.avatar:hover .avatar-overlay {
+  opacity: 1;
+}
+
+.avatar-input-hidden {
+  display: none;
+}
+
+.avatar-upload-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.avatar-upload-actions .btn-sm {
+  padding: 6px 14px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.upload-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
 }
 
 .profile-header h1 {

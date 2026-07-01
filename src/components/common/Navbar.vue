@@ -30,6 +30,18 @@ const confirmingLogout = ref(false);
 const cartCount = computed(() => cart.count);
 const wishlistCount = computed(() => wishlist.count);
 
+// Get user avatar from multiple possible backend field names
+const userAvatar = computed(() => {
+  return auth.user?.avatar || auth.user?.profile_image || auth.user?.picture || auth.user?.avatar_url || null;
+});
+
+// Track broken image state for fallback
+const avatarError = ref(false);
+
+const onAvatarError = () => {
+  avatarError.value = true;
+};
+
 const toggleMobileMenu = () => {
   mobileMenuOpen.value = !mobileMenuOpen.value;
 };
@@ -147,9 +159,16 @@ onUnmounted(() => {
             class="btn btn-ghost"
             @click="mobileMenuOpen = false"
           >
-            <span class="mobile-avatar">{{
-              auth.user?.name?.charAt(0)?.toUpperCase() || "P"
-            }}</span>
+            <span class="mobile-avatar">
+              <img
+                v-if="userAvatar && !avatarError"
+                :src="userAvatar"
+                alt="Avatar"
+                class="avatar-img"
+                @error="onAvatarError"
+              />
+              <span v-else>{{ auth.user?.name?.charAt(0)?.toUpperCase() || "P" }}</span>
+            </span>
             {{ t('navbar.profile') }}
           </RouterLink>
           <button @click="requestLogout" class="btn btn-outline">{{ t('navbar.logout') }}</button>
@@ -244,7 +263,14 @@ onUnmounted(() => {
           <div class="profile-dropdown">
             <button class="user-info" @click="toggleDropdown" type="button">
               <span class="user-avatar">
-                <span class="avatar-letter">{{
+                <img
+                  v-if="userAvatar && !avatarError"
+                  :src="userAvatar"
+                  alt="Avatar"
+                  class="avatar-img"
+                  @error="onAvatarError"
+                />
+                <span v-else class="avatar-letter">{{
                   auth.user?.name?.charAt(0)?.toUpperCase() || "P"
                 }}</span>
               </span>
@@ -749,11 +775,19 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .user-avatar:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .avatar-letter {
@@ -785,6 +819,7 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 700;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .lang-dropdown {

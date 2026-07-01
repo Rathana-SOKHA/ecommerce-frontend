@@ -20,11 +20,22 @@ const isQrPayment = computed(() => {
   return order.value?.payment_method?.toLowerCase() === 'qr';
 });
 
+const hasReceipt = computed(() => {
+  return !!order.value?.receipt?.data;
+});
+
+const receiptImageUrl = computed(() => {
+  return order.value?.receipt?.data || '';
+});
+
 const paymentStatusLabel = computed(() => {
   if (!order.value) return '';
   const status = order.value?.payment_status || '';
   if (status === 'paid' || status === 'completed' || status === 'confirmed') {
     return t('orderDetail.paymentPaid');
+  }
+  if (status === 'receipt_uploaded') {
+    return t('orderDetail.receiptUploaded');
   }
   if (status === 'pending' || status === 'unpaid') {
     return t('orderDetail.paymentPending');
@@ -36,6 +47,8 @@ const paymentMethodLabel = computed(() => {
   if (isQrPayment.value) return t('orderDetail.paymentMethodQr');
   return t('orderDetail.paymentMethodCod');
 });
+
+const showReceiptModal = ref(false);
 
 const fetchOrder = async () => {
   loading.value = true;
@@ -89,6 +102,13 @@ const getStatusColor = (status) => {
     'cancelled': '#ef4444'
   };
   return colors[status] || '#6b7280';
+};
+
+const getPaymentStatusColor = (status) => {
+  if (!status) return '#f59e0b';
+  if (['paid', 'completed', 'confirmed'].includes(status)) return '#10b981';
+  if (status === 'receipt_uploaded') return '#3b82f6';
+  return '#f59e0b';
 };
 
 onMounted(fetchOrder);
@@ -161,7 +181,7 @@ onMounted(fetchOrder);
             <span class="label">{{ t('orderDetail.paymentStatus') }}</span>
             <span 
               class="status-badge" 
-              :style="{ backgroundColor: order.payment_status === 'paid' || order.payment_status === 'completed' || order.payment_status === 'confirmed' ? '#10b981' : '#f59e0b' }"
+              :style="{ backgroundColor: getPaymentStatusColor(order.payment_status) }"
             >
               {{ paymentStatusLabel }}
             </span>
@@ -214,6 +234,45 @@ onMounted(fetchOrder);
             <span class="total-amount">${{ order.total_amount }}</span>
           </div>
         </div>
+        <!-- Receipt Section for QR Payments -->
+        <div v-if="isQrPayment && hasReceipt" class="order-section">
+          <h2 class="section-title">{{ t('orderDetail.paymentReceipt') }}</h2>
+          <div class="receipt-display">
+            <div class="receipt-thumbnail" @click="showReceiptModal = true">
+              <img :src="receiptImageUrl" alt="Payment Receipt" class="receipt-img" />
+              <div class="receipt-overlay">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  <line x1="11" y1="8" x2="11" y2="14" />
+                  <line x1="8" y1="11" x2="14" y2="11" />
+                </svg>
+                <span>{{ t('orderDetail.receiptClickToView') }}</span>
+              </div>
+            </div>
+            <p class="receipt-info">
+              {{ t('orderDetail.receiptUploadedAt') }}:
+              {{ formatDate(order.receipt?.uploadedAt) }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Receipt Full Preview Modal -->
+        <Teleport to="body">
+          <Transition name="popup">
+            <div v-if="showReceiptModal" class="receipt-modal-overlay" @click.self="showReceiptModal = false">
+              <div class="receipt-modal-content">
+                <button class="receipt-modal-close" @click="showReceiptModal = false">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+                <img :src="receiptImageUrl" alt="Payment Receipt Full" class="receipt-modal-img" />
+              </div>
+            </div>
+          </Transition>
+        </Teleport>
       </div>
     </div>
   </MainLayout>
@@ -389,6 +448,135 @@ onMounted(fetchOrder);
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* ─── Receipt Styles ─── */
+
+.receipt-display {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.receipt-thumbnail {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid var(--gray-200);
+  transition: box-shadow 0.2s ease;
+}
+
+.receipt-thumbnail:hover {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.receipt-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.receipt-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  color: white;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.receipt-thumbnail:hover .receipt-overlay {
+  opacity: 1;
+}
+
+.receipt-info {
+  font-size: 12px;
+  color: var(--gray-500);
+  font-weight: 500;
+}
+
+/* ─── Receipt Modal ─── */
+
+.receipt-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3000;
+  padding: 24px;
+}
+
+.receipt-modal-content {
+  position: relative;
+  max-width: 90vw;
+  max-height: 90vh;
+  background: white;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3);
+  animation: receiptModalIn 0.3s ease both;
+}
+
+@keyframes receiptModalIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.receipt-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--gray-700);
+  transition: all 0.15s ease;
+  z-index: 1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.receipt-modal-close:hover {
+  background: white;
+  transform: scale(1.1);
+}
+
+.receipt-modal-img {
+  max-width: 100%;
+  max-height: 85vh;
+  display: block;
+  object-fit: contain;
+}
+
+/* Popup transitions */
+.popup-enter-active,
+.popup-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.popup-enter-from,
+.popup-leave-to {
+  opacity: 0;
 }
 
 .order-item {

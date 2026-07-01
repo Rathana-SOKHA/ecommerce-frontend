@@ -1,12 +1,11 @@
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from "vue";
+import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import MainLayout from "../../layouts/MainLayout.vue";
 import { useCartStore } from "../../stores/cart";
 import { useAuthStore } from "../../stores/auth";
 import { checkout } from "../../api/checkout";
-import { checkPaymentStatus } from "../../api/payment";
-import { createLocalOrder } from "../../utils/localOrders";
+import { createLocalOrder, updateLocalOrderReceipt } from "../../utils/localOrders";
 import { useI18n } from "vue-i18n";
 import qrCodeImage from "../../assets/qr.png";
 
@@ -23,9 +22,11 @@ const loadError = ref(null);
 const showQrModal = ref(false);
 const qrCodeUrl = ref('');
 const qrPaymentRef = ref('');
-const pollingPayment = ref(false);
-const paymentConfirmed = ref(false);
-let pollInterval = null;
+// Receipt upload
+const receiptFile = ref(null);
+const receiptPreview = ref('');
+const receiptUploaded = ref(false);
+const uploadingReceipt = ref(false);
 
 const formData = ref({
   full_name: auth.user?.name || '',
@@ -129,12 +130,11 @@ const handlePlaceOrder = async () => {
 
     const orderId = order?.id || order?._id;
 
-    // QR payment flow: show QR code for scanning
+    // QR payment flow: show QR code + receipt upload
     if (formData.value.payment_method === 'qr') {
       qrPaymentRef.value = orderId || '';
       qrCodeUrl.value = qrCodeImage;
       showQrModal.value = true;
-      startPolling();
       return;
     }
 
@@ -152,58 +152,77 @@ const handlePlaceOrder = async () => {
   }
 };
 
-const startPolling = () => {
-  stopPolling();
-  pollInterval = setInterval(async () => {
-    if (!qrPaymentRef.value || paymentConfirmed.value) return;
-    try {
-      const res = await checkPaymentStatus(qrPaymentRef.value);
-      const status = res.data?.status || res.data?.payment_status || '';
-      if (status === 'paid' || status === 'completed' || status === 'confirmed') {
-        paymentConfirmed.value = true;
-        stopPolling();
-        showQrModal.value = false;
-        window.showToast?.(t('checkout.qrPaymentConfirmed'), 'success');
-        router.push(`/order-success?orderId=${qrPaymentRef.value}&method=qr&paid=1`);
-      }
-    } catch (err) {
-      // Silently retry on next interval
-    }
-  }, 5000);
-};
+const handleFileSelect = (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
 
-const stopPolling = () => {
-  if (pollInterval) {
-    clearInterval(pollInterval);
-    pollInterval = null;
+  // Validate file type
+  if (!file.type.startsWith('image/')) {
+    window.showToast?.(t('checkout.receiptInvalidType'), 'error');
+    return;
   }
+
+  // Validate file size (max 5MB)
+  if (file.size > 5 * 1024 * 1024) {
+    window.showToast?.(t('checkout.receiptTooLarge'), 'error');
+    return;
+  }
+
+  receiptFile.value = file;
+
+  // Create preview
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    receiptPreview.value = e.target?.result || '';
+  };
+  reader.readAsDataURL(file);
 };
 
-const handleQrPaid = async () => {
-  pollingPayment.value = true;
+const handleRemoveReceipt = () => {
+  receiptFile.value = null;
+  receiptPreview.value = '';
+};
+
+const handleContinue = async () => {
+  if (!receiptPreview.value) {
+    window.showToast?.(t('checkout.receiptRequired'), 'warning');
+    return;
+  }
+
+  uploadingReceipt.value = true;
   try {
-    if (qrPaymentRef.value) {
-      await checkPaymentStatus(qrPaymentRef.value);
+    // Store receipt as base64 in the local order
+    const receiptData = {
+      fileName: receiptFile.value?.name || 'receipt.png',
+      data: receiptPreview.value,
+      uploadedAt: new Date().toISOString(),
+    };
+
+    // Save receipt to local order
+    try {
+      if (qrPaymentRef.value) {
+        updateLocalOrderReceipt(qrPaymentRef.value, receiptData);
+      }
+    } catch {
+      // Ignore if saving fails
     }
-    stopPolling();
+
+    receiptUploaded.value = true;
     showQrModal.value = false;
-    router.push(`/order-success?orderId=${qrPaymentRef.value}&method=qr`);
+
+    window.showToast?.(t('checkout.receiptSubmitted'), 'success');
+    router.push(`/order-success?orderId=${qrPaymentRef.value}&method=qr&receipt=1`);
   } catch (err) {
-    window.showToast?.(err.response?.data?.message || t('checkout.qrConfirmFailed'), "error");
+    window.showToast?.(err.message || t('checkout.receiptSubmitFailed'), 'error');
   } finally {
-    pollingPayment.value = false;
+    uploadingReceipt.value = false;
   }
 };
 
 const handleQrLater = () => {
-  stopPolling();
   showQrModal.value = false;
   router.push(`/order-success?orderId=${qrPaymentRef.value}&method=qr`);
 };
-
-onUnmounted(() => {
-  stopPolling();
-});
 
 onMounted(async () => {
   loading.value = true;
@@ -411,6 +430,7 @@ onMounted(async () => {
                 <p class="qr-modal-subtitle">{{ t('checkout.qrScanDesc') }}</p>
               </div>
 
+              <!-- QR Code & Amount -->
               <div class="qr-code-area">
                 <div class="qr-image-wrapper">
                   <img :src="qrCodeUrl" alt="Payment QR Code" class="qr-image" />
@@ -420,6 +440,7 @@ onMounted(async () => {
                 <p v-if="qrPaymentRef" class="qr-ref">{{ t('checkout.qrRef') }}: {{ qrPaymentRef }}</p>
               </div>
 
+              <!-- Instructions -->
               <div class="qr-instructions">
                 <div class="instruction-step">
                   <span class="step-number">1</span>
@@ -435,25 +456,65 @@ onMounted(async () => {
                 </div>
               </div>
 
-              <div class="qr-poll-status" v-if="!paymentConfirmed">
-                <div class="poll-dot"></div>
-                <span>{{ t('checkout.qrPollingStatus') }}</span>
-              </div>
-              <div class="qr-poll-status confirmed" v-else>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>{{ t('checkout.qrPaymentConfirmed') }}</span>
+              <!-- Receipt Upload Section -->
+              <div class="receipt-section">
+                <h4 class="receipt-title">{{ t('checkout.receiptTitle') }}</h4>
+                <p class="receipt-desc">{{ t('checkout.receiptDesc') }}</p>
+
+                <!-- Upload Area -->
+                <div v-if="!receiptPreview" class="receipt-upload-area" @click="$refs.receiptInput?.click()">
+                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                  <span class="upload-text">{{ t('checkout.receiptUploadText') }}</span>
+                  <span class="upload-hint">{{ t('checkout.receiptUploadHint') }}</span>
+                  <input
+                    ref="receiptInput"
+                    type="file"
+                    accept="image/*"
+                    class="receipt-input-hidden"
+                    @change="handleFileSelect"
+                  />
+                </div>
+
+                <!-- Preview -->
+                <div v-else class="receipt-preview-area">
+                  <div class="receipt-preview-wrapper">
+                    <img :src="receiptPreview" alt="Receipt Preview" class="receipt-preview-img" />
+                    <button class="receipt-remove-btn" @click="handleRemoveReceipt" :title="t('checkout.receiptRemove')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                    </button>
+                  </div>
+                  <span class="receipt-file-name">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    {{ t('checkout.receiptUploadedStatus') }}
+                  </span>
+                </div>
               </div>
 
+              <!-- Actions -->
               <div class="qr-actions">
-                <button class="btn btn-primary qr-paid-btn" :disabled="pollingPayment || paymentConfirmed" @click="handleQrPaid">
-                  <svg v-if="!pollingPayment" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="20 6 9 17 4 12" />
+                <button class="btn btn-primary qr-paid-btn" :disabled="uploadingReceipt || !receiptPreview" @click="handleContinue">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14M12 5l7 7-7 7" />
                   </svg>
-                  <span v-if="pollingPayment">{{ t('checkout.qrVerifying') }}</span>
-                  <span v-else>{{ t('checkout.qrConfirmPaid') }}</span>
+                  <span v-if="uploadingReceipt">{{ t('checkout.processing') }}</span>
+                  <span v-else>{{ t('checkout.continueBtn') }}</span>
                 </button>
+                <div v-if="!receiptPreview" class="btn-disabled-hint">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 16v-4M12 8h.01" />
+                  </svg>
+                  {{ t('checkout.continueDisabledHint') }}
+                </div>
                 <button class="btn btn-ghost" @click="handleQrLater">
                   {{ t('checkout.qrPayLater') }}
                 </button>
@@ -954,36 +1015,142 @@ onMounted(async () => {
   font-weight: 500;
 }
 
-.qr-poll-status {
+/* ─── Receipt Upload ─── */
+
+.receipt-section {
+  margin-bottom: 20px;
+  padding: 16px;
+  background: var(--gray-50);
+  border-radius: 14px;
+  border: 1px solid var(--gray-200);
+}
+
+.receipt-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gray-800);
+  margin-bottom: 4px;
+}
+
+.receipt-desc {
+  font-size: 12px;
+  color: var(--gray-500);
+  margin-bottom: 14px;
+  line-height: 1.4;
+}
+
+.receipt-upload-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border: 2px dashed var(--gray-300);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: white;
+}
+
+.receipt-upload-area:hover {
+  border-color: var(--teal-400);
+  background: var(--teal-50);
+}
+
+.receipt-upload-area svg {
+  color: var(--gray-400);
+  transition: color 0.2s ease;
+}
+
+.receipt-upload-area:hover svg {
+  color: var(--teal-500);
+}
+
+.upload-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
+.upload-hint {
+  font-size: 12px;
+  color: var(--gray-400);
+}
+
+.receipt-input-hidden {
+  display: none;
+}
+
+.receipt-preview-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.receipt-preview-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--gray-200);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.receipt-preview-img {
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  display: block;
+}
+
+.receipt-remove-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--gray-500);
-  margin-bottom: 16px;
-  font-weight: 500;
-}
-
-.qr-poll-status.confirmed {
-  color: var(--emerald-600);
-}
-
-.qr-poll-status.confirmed svg {
-  color: var(--emerald-500);
-}
-
-.poll-dot {
-  width: 8px;
-  height: 8px;
-  background: var(--teal-500);
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
   border-radius: 50%;
-  animation: pollPulse 1.4s ease-in-out infinite;
+  cursor: pointer;
+  color: #ef4444;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
-@keyframes pollPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.75); }
+.receipt-remove-btn:hover {
+  background: #fef2f2;
+  transform: scale(1.1);
+}
+
+.receipt-file-name {
+  font-size: 12px;
+  color: var(--teal-600);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-disabled-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--gray-400);
+  font-weight: 500;
+  padding: 4px 0;
+}
+
+.btn-disabled-hint svg {
+  flex-shrink: 0;
+  color: var(--gray-400);
 }
 
 .qr-instructions {
