@@ -1,6 +1,9 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { getCategories } from "../../api/category";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 
 const props = defineProps({
   selectedCategory: {
@@ -17,7 +20,8 @@ const emit = defineEmits(["select-category"]);
 const fetchCategories = async () => {
   try {
     const response = await getCategories();
-    categories.value = response.data.data;
+    const raw = response.data?.data?.data ?? response.data?.data ?? response.data;
+    categories.value = Array.isArray(raw) ? raw : [];
   } catch (error) {
     console.error(error);
   }
@@ -38,14 +42,14 @@ onMounted(fetchCategories);
 
 <template>
   <div class="sidebar">
-    <h3 class="title">Categories</h3>
+    <h3 class="title">{{ t('products.categories') }}</h3>
 
     <div
       class="item"
       :class="{ active: activeCategory === null }"
       @click="clearFilter"
     >
-      All Products
+      {{ t('products.allProductsShort') }}
     </div>
 
     <div

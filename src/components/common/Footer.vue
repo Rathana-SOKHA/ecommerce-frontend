@@ -6,9 +6,7 @@
           <div class="footer-brand">
             <span class="footer-logo">FreshHarvest</span>
           </div>
-          <p class="brand-desc">
-            Your premium destination for farm-fresh fruits and organic produce. Hand-picked with care and delivered straight to your doorstep.
-          </p>
+          <p class="brand-desc">{{ t('footer.brandDesc') }}</p>
           <div class="social-links">
             <a href="#" class="social-link" aria-label="Facebook">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
@@ -26,27 +24,27 @@
         </div>
 
         <div v-scroll-reveal class="footer-col">
-          <h4 class="footer-heading">Quick Links</h4>
+          <h4 class="footer-heading">{{ t('footer.quickLinks') }}</h4>
           <ul class="footer-links">
-            <li><RouterLink to="/">Home</RouterLink></li>
-            <li><RouterLink to="/products">Products</RouterLink></li>
-            <li><RouterLink to="/about">About Us</RouterLink></li>
-            <li><RouterLink to="/contact">Contact</RouterLink></li>
+            <li><RouterLink to="/">{{ t('footer.home') }}</RouterLink></li>
+            <li><RouterLink to="/products">{{ t('footer.products') }}</RouterLink></li>
+            <li><RouterLink to="/about">{{ t('footer.aboutUs') }}</RouterLink></li>
+            <li><RouterLink to="/contact">{{ t('footer.contact') }}</RouterLink></li>
           </ul>
         </div>
 
         <div v-scroll-reveal class="footer-col">
-          <h4 class="footer-heading">Customer Care</h4>
+          <h4 class="footer-heading">{{ t('footer.customerCare') }}</h4>
           <ul class="footer-links">
-            <li><a href="#faq">FAQ</a></li>
-            <li><a href="#shipping">Shipping Info</a></li>
-            <li><a href="#returns">Returns &amp; Exchanges</a></li>
-            <li><a href="#size-guide">Size Guide</a></li>
+            <li><a href="#faq">{{ t('footer.faq') }}</a></li>
+            <li><a href="#shipping">{{ t('footer.shippingInfo') }}</a></li>
+            <li><a href="#returns">{{ t('footer.returnsExchanges') }}</a></li>
+            <li><a href="#size-guide">{{ t('footer.sizeGuide') }}</a></li>
           </ul>
         </div>
 
         <div v-scroll-reveal class="footer-col">
-          <h4 class="footer-heading">Contact Info</h4>
+          <h4 class="footer-heading">{{ t('footer.contactInfo') }}</h4>
           <ul class="contact-list">
             <li>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -66,20 +64,20 @@
 
       <div v-scroll-reveal class="footer-newsletter">
         <div class="newsletter-content">
-          <h4>Stay in the Loop</h4>
-          <p>Get exclusive fruit deals, seasonal picks, and nutrition tips straight to your inbox.</p>
+          <h4>{{ t('footer.newsletterTitle') }}</h4>
+          <p>{{ t('footer.newsletterDesc') }}</p>
         </div>
         <form class="newsletter-form" @submit.prevent>
-          <input type="email" placeholder="Enter your email" required />
-          <button type="submit" class="btn btn-primary">Subscribe</button>
+          <input type="email" :placeholder="t('footer.newsletterPlaceholder')" required />
+          <button type="submit" class="btn btn-primary">{{ t('footer.subscribe') }}</button>
         </form>
       </div>
 
       <div class="footer-bottom">
-        <p>&copy; 2026 FreshHarvest. All rights reserved.</p>
+        <p>{{ t('footer.copyright') }}</p>
         <div class="bottom-links">
-          <RouterLink to="/privacy">Privacy Policy</RouterLink>
-          <RouterLink to="/terms">Terms of Service</RouterLink>
+          <RouterLink to="/privacy">{{ t('footer.privacyPolicy') }}</RouterLink>
+          <RouterLink to="/terms">{{ t('footer.termsOfService') }}</RouterLink>
         </div>
       </div>
     </div>
@@ -88,6 +86,9 @@
 
 <script setup>
 import { RouterLink } from "vue-router";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 </script>
 
 <style scoped>

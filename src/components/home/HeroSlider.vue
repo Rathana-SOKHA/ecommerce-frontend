@@ -1,7 +1,9 @@
 <script setup>
+import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import { Autoplay, Pagination, Navigation } from "swiper/modules";
+import { useI18n } from "vue-i18n";
 
 import "swiper/css";
 import "swiper/css/pagination";
@@ -9,49 +11,46 @@ import "swiper/css/navigation";
 
 import Image1 from "@/assets/image1.png";
 
-const slides = [
+const { t } = useI18n();
+
+const slides = computed(() => [
   {
     id: 1,
-    badge: "New Collection 2026",
-    title: "Fresh Fruits<br>Delivered to You",
-    description:
-      "Hand-picked seasonal fruits from local farms. Quality you can taste, delivered straight to your door.",
-    primaryLabel: "Shop Now",
-    secondaryLabel: "Browse Categories",
+    badge: t('hero.slide1Badge'),
+    title: t('hero.slide1Title'),
+    description: t('hero.slide1Desc'),
+    primaryLabel: t('hero.slide1Primary'),
+    secondaryLabel: t('hero.slide1Secondary'),
     image: Image1,
   },
   {
     id: 2,
-    badge: "Summer Sale",
-    title: "Up to 40% Off<br>Summer Fruits",
-    description:
-      "Beat the heat with amazing deals on juicy seasonal fruits. Limited time only — stock up on nature's candy!",
-    primaryLabel: "View Sale",
-    secondaryLabel: "Shop Summer",
+    badge: t('hero.slide2Badge'),
+    title: t('hero.slide2Title'),
+    description: t('hero.slide2Desc'),
+    primaryLabel: t('hero.slide2Primary'),
+    secondaryLabel: t('hero.slide2Secondary'),
     image: "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=1600&q=80"
-    // image: "https://images.unsplash.com/photo-1519999482648-25049ddd37b1?w=1600&q=80",
   },
   {
     id: 3,
-    badge: "Free Delivery",
-    title: "Free Shipping<br>On Orders Over $50",
-    description:
-      "Enjoy free delivery on all qualifying orders. Farm-fresh fruits, hassle-free delivery, right to your home.",
-    primaryLabel: "Learn More",
-    secondaryLabel: "Shop Now",
+    badge: t('hero.slide3Badge'),
+    title: t('hero.slide3Title'),
+    description: t('hero.slide3Desc'),
+    primaryLabel: t('hero.slide3Primary'),
+    secondaryLabel: t('hero.slide3Secondary'),
     image: "https://images.unsplash.com/photo-1542838132-92c53300491e?w=1600&q=80",
   },
   {
     id: 4,
-    badge: "Member Perks",
-    title: "Join Our<br>Loyalty Program",
-    description:
-      "Sign up for free and earn points on every purchase. Get exclusive discounts, early access, and fruit boxes.",
-    primaryLabel: "Join Free",
-    secondaryLabel: "Learn More",
+    badge: t('hero.slide4Badge'),
+    title: t('hero.slide4Title'),
+    description: t('hero.slide4Desc'),
+    primaryLabel: t('hero.slide4Primary'),
+    secondaryLabel: t('hero.slide4Secondary'),
     image: "https://images.unsplash.com/photo-1550258987-190a2d41a8ba?w=1600&q=80",
   },
-];
+]);
 </script>
 
 <template>
@@ -136,7 +135,7 @@ const slides = [
 
     <!-- Scroll indicator -->
     <div class="scroll-indicator">
-      <span class="scroll-label">Scroll</span>
+      <span class="scroll-label">{{ t('hero.scroll') }}</span>
       <span class="scroll-line"></span>
     </div>
   </section>

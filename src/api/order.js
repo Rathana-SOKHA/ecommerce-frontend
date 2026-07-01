@@ -1,11 +1,12 @@
-import api from './axios';
+import api from "./axios";
 
-// Get user orders
-export const getOrders = async () => {
-  return await api.get('/orders');
+
+export const getOrders = () => {
+    return api.get("/orders");
 };
 
-// Get order details
-export const getOrderById = async (id) => {
-  return await api.get(`/orders/${id}`);
+export const getOrder = (id) => {
+    return api.get(`/orders/${id}`);
 };
+
+

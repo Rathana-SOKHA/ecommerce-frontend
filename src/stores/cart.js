@@ -13,7 +13,8 @@ export const useCartStore = defineStore("cart", {
   actions: {
     async fetchCart() {
       const res = await api.get("/cart");
-      this.items = res.data.data || res.data.items || [];
+      const raw = res.data?.data?.data ?? res.data?.data ?? res.data?.items ?? [];
+      this.items = Array.isArray(raw) ? raw : [];
     },
 
     async addToCart(productId, quantity = 1) {

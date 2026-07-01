@@ -1,7 +1,10 @@
 <script setup>
-import { reactive, ref } from "vue";
+import { reactive, ref, computed } from "vue";
 import MainLayout from "../layouts/MainLayout.vue";
 import { sendContact } from "@/api/contact";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 
 const loading = ref(false);
 const success = ref("");
@@ -23,47 +26,48 @@ const submitContact = async () => {
     const response = await sendContact(form);
 
     success.value = response.data.message;
-
     form.name = "";
     form.email = "";
     form.subject = "";
     form.message = "";
+    window.showToast?.(success.value || t('contact.sentSuccess'), "success");
   } catch (err) {
     error.value =
       err.response?.data?.message ||
-      "Failed to send message.";
+      t('contact.sendFailed');
+    window.showToast?.(error.value, "error");
   } finally {
     loading.value = false;
   }
 };
 
 // FAQ Accordion
-const faqs = [
+const faqs = computed(() => [
   {
-    q: "How long does delivery take?",
-    a: "We deliver within 24–48 hours from the time you place your order. We pick, pack, and ship straight from our partner farms to ensure maximum freshness.",
+    q: t('contact.faq1Q'),
+    a: t('contact.faq1A'),
   },
   {
-    q: "Do you offer free shipping?",
-    a: "Yes! We offer free shipping on all orders over $50. For orders under $50, a flat $5 delivery fee applies.",
+    q: t('contact.faq2Q'),
+    a: t('contact.faq2A'),
   },
   {
-    q: "How do you ensure fruit freshness?",
-    a: "Our fruits are hand-picked at peak ripeness and delivered within 48 hours of harvest.",
+    q: t('contact.faq3Q'),
+    a: t('contact.faq3A'),
   },
   {
-    q: "Can I return or exchange fruits?",
-    a: "Absolutely. Contact us within 24 hours of delivery for a replacement or refund.",
+    q: t('contact.faq4Q'),
+    a: t('contact.faq4A'),
   },
   {
-    q: "Do you offer subscription boxes?",
-    a: "Yes! Weekly, bi-weekly, and monthly subscription boxes are available.",
+    q: t('contact.faq5Q'),
+    a: t('contact.faq5A'),
   },
   {
-    q: "What areas do you deliver to?",
-    a: "We currently deliver across Phnom Penh and nearby areas.",
+    q: t('contact.faq6Q'),
+    a: t('contact.faq6A'),
   },
-];
+]);
 
 const openFaqIndex = ref(null);
 
@@ -78,9 +82,9 @@ const toggleFaq = (index) => {
     <!-- Hero -->
     <section v-scroll-reveal class="contact-hero">
       <div class="hero-content">
-        <span class="hero-eyebrow">Get in Touch</span>
-        <h1>We'd Love to Hear From You</h1>
-        <p>Have a question about our fruits, your order, or anything else? Our team is here to help.</p>
+        <span class="hero-eyebrow">{{ t('contact.heroEyebrow') }}</span>
+        <h1>{{ t('contact.heroTitle') }}</h1>
+        <p>{{ t('contact.heroDesc') }}</p>
       </div>
     </section>
 
@@ -89,58 +93,74 @@ const toggleFaq = (index) => {
       <!-- Contact Form -->
       <div class="contact-form-section">
         <form class="contact-form" @submit.prevent="submitContact">
-          <h2 class="form-title">Send Us a Message</h2>
-          <p class="form-subtitle">We typically respond within 24 hours.</p>
-
-          <div v-if="submitted" class="success-message">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-              <polyline points="22 4 12 14.01 9 11.01" />
-            </svg>
-            Message sent successfully! We'll get back to you within 24 hours.
-          </div>
+          <h2 class="form-title">{{ t('contact.sendMessage') }}</h2>
+          <p class="form-subtitle">{{ t('contact.formSubtitle') }}</p>
 
           <div class="form-row">
             <div class="form-group">
-              <label for="contact-name">Full Name</label>
-              <input id="contact-name" v-model="form.name" type="text" placeholder="Your full name" required />
+              <label for="contact-name">{{ t('contact.fullName') }}</label>
+              <input id="contact-name" v-model="form.name" type="text" :placeholder="t('contact.fullName')" required />
             </div>
             <div class="form-group">
-              <label for="contact-email">Email Address</label>
+              <label for="contact-email">{{ t('contact.emailAddress') }}</label>
               <input id="contact-email" v-model="form.email" type="email" placeholder="your@email.com" required />
             </div>
           </div>
 
           <div class="form-group">
-            <label for="contact-subject">Subject</label>
+            <label for="contact-subject">{{ t('contact.subject') }}</label>
             <select id="contact-subject" v-model="form.subject" required>
-              <option value="" disabled>Select a subject</option>
-              <option value="order">Order Inquiry</option>
-              <option value="product">Product Question</option>
-              <option value="delivery">Delivery Issue</option>
-              <option value="subscription">Subscription Box</option>
-              <option value="wholesale">Wholesale Inquiry</option>
-              <option value="other">Other</option>
+              <option value="" disabled>{{ t('contact.subjectPlaceholder') }}</option>
+              <option value="order">{{ t('contact.subjectOrder') }}</option>
+              <option value="product">{{ t('contact.subjectProduct') }}</option>
+              <option value="delivery">{{ t('contact.subjectDelivery') }}</option>
+              <option value="subscription">{{ t('contact.subjectSubscription') }}</option>
+              <option value="wholesale">{{ t('contact.subjectWholesale') }}</option>
+              <option value="other">{{ t('contact.subjectOther') }}</option>
             </select>
           </div>
 
           <div class="form-group">
-            <label for="contact-message">Message</label>
+            <label for="contact-message">{{ t('contact.message') }}</label>
             <textarea
               id="contact-message"
               v-model="form.message"
               rows="5"
-              placeholder="Tell us how we can help..."
+              :placeholder="t('contact.messagePlaceholder')"
               required
             ></textarea>
           </div>
 
-          <button type="submit" class="btn-send">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <button type="submit" class="btn-send" :disabled="loading">
+            <svg
+              v-if="loading"
+              class="spinner"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            </svg>
+            <svg
+              v-else
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M22 2L11 13" />
               <path d="M22 2l-7 20-4-9-9-4 20-7z" />
             </svg>
-            Send Message
+            {{ loading ? t('contact.sending') : t('contact.send') }}
           </button>
         </form>
       </div>
@@ -148,8 +168,8 @@ const toggleFaq = (index) => {
       <!-- Contact Info Sidebar -->
       <div v-scroll-reveal="'fade-left'" class="contact-info-section">
         <div class="contact-info-card">
-          <h3>Contact Information</h3>
-          <p>Reach out through any of these channels.</p>
+          <h3>{{ t('contact.contactInfo') }}</h3>
+          <p>{{ t('contact.contactInfoDesc') }}</p>
 
           <div class="info-list">
             <div class="info-item">
@@ -160,7 +180,7 @@ const toggleFaq = (index) => {
                 </svg>
               </div>
               <div>
-                <span class="info-label">Email</span>
+                <span class="info-label">{{ t('contact.email') }}</span>
                 <a href="mailto:hello@freshharvest.com" class="info-value">hello@freshharvest.com</a>
               </div>
             </div>
@@ -172,7 +192,7 @@ const toggleFaq = (index) => {
                 </svg>
               </div>
               <div>
-                <span class="info-label">Phone</span>
+                <span class="info-label">{{ t('contact.phone') }}</span>
                 <a href="tel:+85512345678" class="info-value">+855 12 345 678</a>
               </div>
             </div>
@@ -185,7 +205,7 @@ const toggleFaq = (index) => {
                 </svg>
               </div>
               <div>
-                <span class="info-label">Location</span>
+                <span class="info-label">{{ t('contact.location') }}</span>
                 <span class="info-value">123 Orchard Street, Phnom Penh, Cambodia</span>
               </div>
             </div>
@@ -198,15 +218,15 @@ const toggleFaq = (index) => {
                 </svg>
               </div>
               <div>
-                <span class="info-label">Business Hours</span>
-                <span class="info-value">Mon – Fri: 8:00 AM – 5:00 PM<br>Sat: 9:00 AM – 12:00 PM</span>
+                <span class="info-label">{{ t('contact.businessHours') }}</span>
+                <span class="info-value">{{ t('contact.hours') }}</span>
               </div>
             </div>
           </div>
 
           <!-- Social -->
           <div class="contact-social">
-            <span class="social-label">Follow us</span>
+            <span class="social-label">{{ t('contact.followUs') }}</span>
             <div class="social-icons">
               <a href="#" class="social-icon" aria-label="Facebook">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
@@ -237,9 +257,9 @@ const toggleFaq = (index) => {
     <!-- FAQ Section -->
     <section v-scroll-reveal class="faq-section" id="faq">
       <div class="faq-header">
-        <span class="faq-eyebrow">FAQ</span>
-        <h2 class="section-title">Frequently Asked Questions</h2>
-        <p class="section-subtitle">Quick answers to the most common questions about our fruit delivery service.</p>
+        <span class="faq-eyebrow">{{ t('contact.faq') }}</span>
+        <h2 class="section-title">{{ t('contact.faqTitle') }}</h2>
+        <p class="section-subtitle">{{ t('contact.faqDesc') }}</p>
       </div>
 
       <div class="faq-list" data-scroll-reveal-stagger>
@@ -447,21 +467,19 @@ const toggleFaq = (index) => {
   box-shadow: 0 8px 24px rgba(13, 148, 136, 0.3);
 }
 
-.success-message {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  border-radius: 10px;
-  color: #059669;
-  background: #d1fae5;
-  border: 1px solid #a7f3d0;
-  font-size: 14px;
-  font-weight: 600;
+.spinner {
+  animation: spin 1s linear infinite;
 }
 
-.success-message svg {
-  flex-shrink: 0;
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.btn-send:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none !important;
 }
 
 /* ─── Contact Info ─── */

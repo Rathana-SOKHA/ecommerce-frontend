@@ -29,6 +29,16 @@ const routes = [
     component: () => import("../views/ContactView.vue"),
   },
   {
+    path: "/privacy",
+    name: "privacy",
+    component: () => import("../views/PrivacyView.vue"),
+  },
+  {
+    path: "/terms",
+    name: "terms",
+    component: () => import("../views/TermsView.vue"),
+  },
+  {
     path: "/login",
     component: () => import("../views/auth/LoginView.vue"),
   },
@@ -63,9 +73,21 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/order-success",
+    component: () => import("../views/orders/OrderSuccessView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/orders/:id",
     component: () => import("../views/orders/OrderDetailView.vue"),
     meta: { requiresAuth: true },
+  },
+
+  // CATCH-ALL — 404
+  {
+    path: "/:pathMatch(.*)*",
+    name: "not-found",
+    component: () => import("../views/NotFoundView.vue"),
   },
 ];
 
@@ -75,18 +97,16 @@ const router = createRouter({
 });
 
 // PROTECTED ROUTE GUARD
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, from) => {
   const token = localStorage.getItem("token");
 
   if (to.meta.requiresAuth && !token) {
-    next({
+    return {
       path: "/login",
       query: {
         redirect: to.fullPath,
       },
-    });
-  } else {
-    next();
+    };
   }
 });
 

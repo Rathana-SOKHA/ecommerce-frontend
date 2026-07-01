@@ -4,6 +4,7 @@ import { ref, onMounted, onUnmounted } from "vue";
 import MainLayout from "../layouts/MainLayout.vue";
 import ProductCard from "../components/products/ProductCard.vue";
 import HeroSlider from "../components/home/HeroSlider.vue";
+import { useI18n } from "vue-i18n";
 
 import { getProducts } from "../api/product";
 import { getCategories as fetchCategories } from "../api/category";
@@ -21,7 +22,11 @@ const fetchFeaturedProducts = async () => {
   try {
     const response = await getProducts();
     if (cancelled) return;
-    featuredProducts.value = (response.data.data || []).slice(0, 8);
+    const raw = response.data?.data?.data ?? response.data?.data ?? response.data;
+    const featuredData = Array.isArray(raw) ? raw : [];
+    featuredProducts.value = featuredData.slice(0, 8);
+  } catch (e) {
+    if (!cancelled) console.error("Failed to fetch featured products:", e);
   } finally {
     if (!cancelled) loadingProducts.value = false;
   }
@@ -33,8 +38,11 @@ const fetchSeasonalProducts = async () => {
     const response = await getProducts();
     if (cancelled) return;
     // Show a different slice for seasonal
-    const allProducts = response.data.data || [];
-    seasonalProducts.value = allProducts.slice(4, 10);
+    const raw = response.data?.data?.data ?? response.data?.data ?? response.data;
+    const seasonalData = Array.isArray(raw) ? raw : [];
+    seasonalProducts.value = seasonalData.slice(4, 10);
+  } catch (e) {
+    if (!cancelled) console.error("Failed to fetch seasonal products:", e);
   } finally {
     if (!cancelled) loadingSeasonal.value = false;
   }
@@ -45,7 +53,11 @@ const loadCategories = async () => {
   try {
     const response = await fetchCategories();
     if (cancelled) return;
-    categories.value = (response.data.data || []).slice(0, 6);
+    const raw = response.data?.data?.data ?? response.data?.data ?? response.data;
+    const catData = Array.isArray(raw) ? raw : [];
+    categories.value = catData.slice(0, 6);
+  } catch (e) {
+    if (!cancelled) console.error("Failed to load categories:", e);
   } finally {
     if (!cancelled) loadingCategories.value = false;
   }
@@ -123,13 +135,15 @@ const testimonials = [
   },
 ];
 
+const { t } = useI18n();
+
 const email = ref("");
 const newsletterSubmitted = ref(false);
 
 const submitNewsletter = () => {
   if (email.value.trim()) {
     newsletterSubmitted.value = true;
-    window.showToast?.("You're now on the FreshHarvest list.", "success");
+    window.showToast?.(t('home.newsletterSuccess'), "success");
     email.value = "";
     setTimeout(() => { newsletterSubmitted.value = false; }, 3000);
   }
@@ -144,11 +158,11 @@ const submitNewsletter = () => {
     <section v-scroll-reveal class="categories-section">
       <div class="section-header">
         <div>
-          <h2 class="section-title">Shop by Category</h2>
-          <p class="section-subtitle">Explore our fresh fruit collections</p>
+          <h2 class="section-title">{{ t('home.shopByCategory') }}</h2>
+          <p class="section-subtitle">{{ t('home.exploreCollections') }}</p>
         </div>
         <RouterLink to="/products" class="see-all">
-          View All Categories
+          {{ t('home.viewAllCategories') }}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>
@@ -181,11 +195,11 @@ const submitNewsletter = () => {
     <section v-scroll-reveal class="featured-section">
       <div class="section-header">
         <div>
-          <h2 class="section-title">Featured Fruits</h2>
-          <p class="section-subtitle">Our top picks for you</p>
+          <h2 class="section-title">{{ t('home.featuredFruits') }}</h2>
+          <p class="section-subtitle">{{ t('home.topPicks') }}</p>
         </div>
         <RouterLink to="/products" class="see-all">
-          See All Products
+          {{ t('home.seeAllProducts') }}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>
@@ -210,10 +224,10 @@ const submitNewsletter = () => {
     <section v-scroll-reveal class="seasonal-section">
       <div class="seasonal-header">
         <div class="seasonal-badge-wrapper">
-          <span class="seasonal-badge">🌿 In Season Now</span>
+          <span class="seasonal-badge">🌿 {{ t('home.inSeasonNow') }}</span>
         </div>
-        <h2 class="section-title">Seasonal Picks</h2>
-        <p class="section-subtitle">Fruits at their absolute peak flavor — harvested at the perfect moment.</p>
+        <h2 class="section-title">{{ t('home.seasonalPicks') }}</h2>
+        <p class="section-subtitle">{{ t('home.seasonalDesc') }}</p>
       </div>
 
       <div v-if="loadingSeasonal" class="loading-state">
@@ -234,33 +248,33 @@ const submitNewsletter = () => {
     <section v-scroll-reveal="'fade-left'" class="promise-section">
       <div class="promise-content">
         <div class="promise-text">
-          <span class="promise-eyebrow">Our Promise</span>
-          <h2>From Farm to Table in 48 Hours</h2>
-          <p>We work directly with local farmers to bring you fruit that's picked at peak ripeness and delivered straight to your door. No middlemen, no warehouses — just nature at its finest.</p>
+          <span class="promise-eyebrow">{{ t('home.ourPromise') }}</span>
+          <h2>{{ t('home.promiseTitle') }}</h2>
+          <p>{{ t('home.promiseDesc') }}</p>
           <ul class="promise-list">
             <li>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              Sourced directly from 50+ local farms
+              {{ t('home.promiseList1') }}
             </li>
             <li>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              Hand-picked at peak ripeness
+              {{ t('home.promiseList2') }}
             </li>
             <li>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              Eco-friendly, plastic-free packaging
+              {{ t('home.promiseList3') }}
             </li>
             <li>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              Delivered within 48 hours of harvest
+              {{ t('home.promiseList4') }}
             </li>
           </ul>
         </div>
@@ -268,19 +282,19 @@ const submitNewsletter = () => {
           <div class="promise-icon-grid">
             <div class="promise-icon-card">
               <span class="promise-emoji">🌾</span>
-              <span>Local Farms</span>
+              <span>{{ t('home.localFarms') }}</span>
             </div>
             <div class="promise-icon-card">
               <span class="promise-emoji">🧑‍🌾</span>
-              <span>Hand-Picked</span>
+              <span>{{ t('home.handPicked') }}</span>
             </div>
             <div class="promise-icon-card">
               <span class="promise-emoji">📦</span>
-              <span>Sustainable</span>
+              <span>{{ t('home.sustainable') }}</span>
             </div>
             <div class="promise-icon-card">
               <span class="promise-emoji">🚚</span>
-              <span>Fast Delivery</span>
+              <span>{{ t('home.fastDelivery') }}</span>
             </div>
           </div>
         </div>
@@ -290,9 +304,9 @@ const submitNewsletter = () => {
     <!-- Testimonials -->
     <section v-scroll-reveal class="testimonials-section">
       <div class="testimonials-header">
-        <span class="testimonials-eyebrow">What Our Customers Say</span>
-        <h2 class="section-title">Loved by Fruit Lovers</h2>
-        <p class="section-subtitle">Real reviews from real people who love fresh fruit as much as we do.</p>
+        <span class="testimonials-eyebrow">{{ t('home.whatCustomersSay') }}</span>
+        <h2 class="section-title">{{ t('home.lovedByFruitLovers') }}</h2>
+        <p class="section-subtitle">{{ t('home.testimonialsDesc') }}</p>
       </div>
       <div class="testimonials-grid" data-scroll-reveal-stagger>
         <div v-for="(t, index) in testimonials" :key="index" class="testimonial-card" v-scroll-reveal>
@@ -314,9 +328,9 @@ const submitNewsletter = () => {
     <!-- Why Choose Us Section -->
     <section v-scroll-reveal class="features-section">
       <div class="features-header">
-        <span class="features-eyebrow">Why FreshHarvest</span>
-        <h2 class="section-title">Why Customers Choose Us</h2>
-        <p class="section-subtitle">We make buying fresh fruit simple, reliable, and enjoyable</p>
+        <span class="features-eyebrow">{{ t('home.whyChooseUs') }}</span>
+        <h2 class="section-title">{{ t('home.whyChooseTitle') }}</h2>
+        <p class="section-subtitle">{{ t('home.whyChooseDesc') }}</p>
       </div>
       <div class="features-grid" data-scroll-reveal-stagger>
         <div v-for="(feature, index) in features" :key="index" class="feature-card" v-scroll-reveal>
@@ -334,11 +348,11 @@ const submitNewsletter = () => {
     <!-- Promo Banner -->
     <section v-scroll-reveal="'zoom'" class="promo-banner">
       <div class="promo-content">
-        <span class="promo-badge">🎉 Limited Time Offer</span>
-        <h2>Get 20% Off Your First Fruit Box</h2>
-        <p>Use code <strong>FRESH20</strong> at checkout. Free shipping on all orders over $50.</p>
+        <span class="promo-badge">🎉 {{ t('home.promoBadge') }}</span>
+        <h2>{{ t('home.promoTitle') }}</h2>
+        <p>{{ t('home.promoDesc') }}</p>
         <RouterLink to="/products" class="btn btn-light btn-lg">
-          Start Shopping
+          {{ t('home.startShopping') }}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>
@@ -350,9 +364,9 @@ const submitNewsletter = () => {
     <section v-scroll-reveal class="newsletter-section">
       <div class="newsletter-content">
         <div class="newsletter-text">
-          <span class="newsletter-eyebrow">Stay Fresh</span>
-          <h2>Get Fruit News &amp; Deals</h2>
-          <p>Subscribe to receive seasonal picks, exclusive discounts, and nutrition tips straight to your inbox.</p>
+          <span class="newsletter-eyebrow">{{ t('home.stayFresh') }}</span>
+          <h2>{{ t('home.newsletterTitle') }}</h2>
+          <p>{{ t('home.newsletterDesc') }}</p>
         </div>
         <form class="newsletter-form" @submit.prevent="submitNewsletter">
           <div class="newsletter-input-group">
@@ -363,12 +377,12 @@ const submitNewsletter = () => {
             <input
               v-model="email"
               type="email"
-              placeholder="Enter your email"
+              :placeholder="t('home.enterEmail')"
               required
             />
           </div>
           <button type="submit" class="btn-subscribe" :disabled="newsletterSubmitted">
-            {{ newsletterSubmitted ? "Subscribed!" : "Subscribe" }}
+            {{ newsletterSubmitted ? t('home.subscribed') : t('home.subscribe') }}
           </button>
         </form>
       </div>

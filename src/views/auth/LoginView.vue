@@ -3,7 +3,9 @@ import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import MainLayout from "../../layouts/MainLayout.vue";
+import { useI18n } from "vue-i18n";
 
+const { t } = useI18n();
 const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
@@ -25,10 +27,10 @@ const handleLogin = async () => {
       email: email.value,
       password: password.value,
     });
-    window.showToast('Login successful!', 'success');
+    window.showToast(t('auth.loginSuccess'), 'success');
     router.push(redirectPath());
   } catch (err) {
-    error.value = err.response?.data?.message || "Login failed";
+    error.value = err.response?.data?.message || t('auth.loginFailed');
     window.showToast(error.value, 'error');
   } finally {
     loading.value = false;
@@ -41,8 +43,8 @@ const handleLogin = async () => {
     <div class="auth-page">
       <div class="auth-card">
         <div class="auth-header">
-          <h1>Welcome Back</h1>
-          <p>Sign in to your ShopHub account</p>
+          <h1>{{ t('auth.loginTitle') }}</h1>
+          <p>{{ t('auth.loginDesc') }}</p>
         </div>
 
         <form @submit.prevent="handleLogin" class="auth-form">
@@ -51,38 +53,40 @@ const handleLogin = async () => {
           </div>
 
           <div class="form-group">
-            <label for="email">Email</label>
+            <label for="email">{{ t('auth.email') }}</label>
             <input
               id="email"
               v-model="email"
               type="email"
-              placeholder="you@example.com"
+              autocomplete="email"
+              :placeholder="t('auth.emailPlaceholder')"
               required
               :disabled="loading"
             />
           </div>
 
           <div class="form-group">
-            <label for="password">Password</label>
+            <label for="password">{{ t('auth.password') }}</label>
             <input
               id="password"
               v-model="password"
               type="password"
-              placeholder="Enter your password"
+              autocomplete="current-password"
+              :placeholder="t('auth.passwordPlaceholder')"
               required
               :disabled="loading"
             />
           </div>
 
           <button type="submit" class="btn btn-primary btn-full" :disabled="loading">
-            <span v-if="loading">Signing in...</span>
-            <span v-else>Sign In</span>
+            <span v-if="loading">{{ t('auth.signingIn') }}</span>
+            <span v-else>{{ t('auth.signIn') }}</span>
           </button>
         </form>
 
         <p class="auth-footer">
-          Don't have an account?
-          <RouterLink to="/register" class="link">Create one</RouterLink>
+          {{ t('auth.noAccount') }}
+          <RouterLink to="/register" class="link">{{ t('auth.createOne') }}</RouterLink>
         </p>
       </div>
     </div>

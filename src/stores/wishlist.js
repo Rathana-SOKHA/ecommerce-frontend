@@ -13,7 +13,8 @@ export const useWishlistStore = defineStore("wishlist", {
   actions: {
     async fetchWishlist() {
       const res = await api.get("/wishlist");
-      this.items = res.data.data || res.data.items || [];
+      const raw = res.data?.data?.data ?? res.data?.data ?? res.data?.items ?? [];
+      this.items = Array.isArray(raw) ? raw : [];
     },
 
     async addToWishlist(productId) {

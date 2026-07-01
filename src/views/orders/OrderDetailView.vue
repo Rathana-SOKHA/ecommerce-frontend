@@ -1,9 +1,13 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import MainLayout from "../../layouts/MainLayout.vue";
-import { getOrderById } from "../../api/order";
+import { getOrder } from "../../api/order";
+import { getLocalOrderById } from "../../utils/localOrders";
+import { PLACEHOLDER_IMAGE } from "../../utils/constants";
+import { useI18n } from "vue-i18n";
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const storageUrl = import.meta.env.VITE_STORAGE_URL;
@@ -12,14 +16,53 @@ const order = ref(null);
 const loading = ref(false);
 const error = ref(null);
 
+const isQrPayment = computed(() => {
+  return order.value?.payment_method?.toLowerCase() === 'qr';
+});
+
+const paymentStatusLabel = computed(() => {
+  if (!order.value) return '';
+  const status = order.value?.payment_status || '';
+  if (status === 'paid' || status === 'completed' || status === 'confirmed') {
+    return t('orderDetail.paymentPaid');
+  }
+  if (status === 'pending' || status === 'unpaid') {
+    return t('orderDetail.paymentPending');
+  }
+  return t('orderDetail.paymentPending');
+});
+
+const paymentMethodLabel = computed(() => {
+  if (isQrPayment.value) return t('orderDetail.paymentMethodQr');
+  return t('orderDetail.paymentMethodCod');
+});
+
 const fetchOrder = async () => {
   loading.value = true;
   error.value = null;
   try {
-    const response = await getOrderById(route.params.id);
-    order.value = response.data?.data || response.data?.order || response.data;
+    try {
+      const response = await getOrder(route.params.id);
+      // Vite dev server returns HTML (200) for unknown GET routes — treat as failure
+      if (typeof response.data === 'string') {
+        throw new Error();
+      }
+      order.value = response.data?.data?.data || response.data?.data || response.data?.order || response.data;
+    } catch (apiErr) {
+      // Backend unavailable — try local storage
+      if (!apiErr.response || apiErr.response.status === 404 || apiErr.response.status >= 500) {
+        const localOrder = getLocalOrderById(route.params.id);
+        if (localOrder) {
+          order.value = localOrder;
+        } else {
+          throw new Error(t('orderDetail.loadFailed'));
+        }
+      } else {
+        throw apiErr;
+      }
+    }
   } catch (err) {
-    error.value = err.response?.data?.message || err.message || "Failed to load order";
+    error.value = err.response?.data?.message || err.message || t('orderDetail.loadFailed');
     console.error(err);
   } finally {
     loading.value = false;
@@ -59,15 +102,15 @@ onMounted(fetchOrder);
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          Back to Orders
+          {{ t('orderDetail.backToOrders') }}
         </button>
-        <h1 class="page-title">Order Details</h1>
+        <h1 class="page-title">{{ t('orderDetail.title') }}</h1>
       </div>
 
       <!-- LOADING STATE -->
       <div v-if="loading" class="loading-state">
         <div class="spinner"></div>
-        <p>Loading order details...</p>
+        <p>{{ t('orderDetail.loading') }}</p>
       </div>
 
       <!-- ERROR STATE -->
@@ -77,33 +120,56 @@ onMounted(fetchOrder);
           <path d="M12 8v4M12 16h.01" />
         </svg>
         <p>{{ error }}</p>
-        <button @click="fetchOrder" class="btn btn-primary">Retry</button>
+        <button @click="fetchOrder" class="btn btn-primary">{{ t('orderDetail.retry') }}</button>
       </div>
 
       <!-- ORDER DETAILS -->
       <div v-else-if="order" class="order-details">
         <div class="order-info-card">
           <div class="info-row">
-            <span class="label">Order ID</span>
+            <span class="label">{{ t('orderDetail.orderId') }}</span>
             <span class="value">#{{ order.id }}</span>
           </div>
           <div class="info-row">
-            <span class="label">Order Date</span>
+            <span class="label">{{ t('orderDetail.orderDate') }}</span>
             <span class="value">{{ formatDate(order.created_at) }}</span>
           </div>
           <div class="info-row">
-            <span class="label">Status</span>
+            <span class="label">{{ t('orderDetail.status') }}</span>
             <span 
               class="status-badge" 
               :style="{ backgroundColor: getStatusColor(order.status) }"
             >
-              {{ order.status.charAt(0).toUpperCase() + order.status.slice(1) }}
+              {{ order.status ? order.status.charAt(0).toUpperCase() + order.status.slice(1) : '-' }}
+            </span>
+          </div>
+          <div class="info-row">
+            <span class="label">{{ t('orderDetail.paymentMethod') }}</span>
+            <span class="value payment-method-value">
+              <svg v-if="isQrPayment" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+                <path d="M3 10h7M3 17h7" />
+                <path d="M10 3v7M17 3v7M10 14v7M17 14v7" />
+              </svg>
+              {{ paymentMethodLabel }}
+            </span>
+          </div>
+          <div v-if="isQrPayment" class="info-row">
+            <span class="label">{{ t('orderDetail.paymentStatus') }}</span>
+            <span 
+              class="status-badge" 
+              :style="{ backgroundColor: order.payment_status === 'paid' || order.payment_status === 'completed' || order.payment_status === 'confirmed' ? '#10b981' : '#f59e0b' }"
+            >
+              {{ paymentStatusLabel }}
             </span>
           </div>
         </div>
 
         <div class="order-section">
-          <h2 class="section-title">Shipping Information</h2>
+          <h2 class="section-title">{{ t('orderDetail.shippingInfo') }}</h2>
           <div class="shipping-info">
             <p class="shipping-name">{{ order.shipping_address?.full_name }}</p>
             <p class="shipping-address">{{ order.shipping_address?.address }}</p>
@@ -115,13 +181,14 @@ onMounted(fetchOrder);
         </div>
 
         <div class="order-section">
-          <h2 class="section-title">Order Items</h2>
+          <h2 class="section-title">{{ t('orderDetail.orderItems') }}</h2>
           <div class="order-items">
             <div v-for="(item, index) in (order.items || [])" :key="index" class="order-item">
               <img 
                 :src="`${storageUrl}/${item.product?.image}`" 
                 :alt="item.product?.name || 'Product'"
                 class="item-image"
+                @error="(e) => { e.target.src = PLACEHOLDER_IMAGE }"
               />
               <div class="item-details">
                 <h3 class="item-name">{{ item.product?.name || 'Product' }}</h3>
@@ -134,16 +201,16 @@ onMounted(fetchOrder);
 
         <div class="order-summary">
           <div class="summary-row">
-            <span>Subtotal</span>
+            <span>{{ t('orderDetail.subtotal') }}</span>
             <span>${{ order.subtotal }}</span>
           </div>
           <div class="summary-row">
-            <span>Shipping</span>
-            <span>{{ order.shipping_cost === 0 ? 'Free' : `$${order.shipping_cost}` }}</span>
+            <span>{{ t('orderDetail.shipping') }}</span>
+            <span>{{ order.shipping_cost === 0 ? t('orderDetail.free') : `$${order.shipping_cost}` }}</span>
           </div>
           <div class="summary-divider"></div>
           <div class="summary-row total">
-            <span>Total</span>
+            <span>{{ t('orderDetail.total') }}</span>
             <span class="total-amount">${{ order.total_amount }}</span>
           </div>
         </div>
@@ -243,7 +310,7 @@ onMounted(fetchOrder);
   border-radius: 16px;
   border: 1px solid var(--gray-200);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
   transition: box-shadow 0.3s ease;
 }

@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import MainLayout from "../../layouts/MainLayout.vue";
 import ProductCard from "../../components/products/ProductCard.vue";
 import CategorySidebar from "../../components/categories/CategorySidebar.vue";
+import { useI18n } from "vue-i18n";
 
 import { getProducts, searchProducts } from "../../api/product";
 
@@ -13,6 +14,7 @@ const keyword = ref("");
 const selectedCategory = ref(null);
 const loading = ref(false);
 const sortBy = ref("default");
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
@@ -34,7 +36,10 @@ const fetchProducts = async () => {
   try {
     const response = await getProducts();
     if (cancelled) return;
-    products.value = response.data.data || response.data;
+    const raw = response.data?.data?.data ?? response.data?.data ?? response.data;
+    products.value = Array.isArray(raw) ? raw : [];
+  } catch (e) {
+    if (!cancelled) console.error("Failed to fetch products:", e);
   } finally {
     if (!cancelled) loading.value = false;
   }
@@ -49,7 +54,10 @@ const search = async () => {
     }
     const response = await searchProducts(keyword.value);
     if (cancelled) return;
-    products.value = response.data.data || response.data;
+    const raw = response.data?.data?.data ?? response.data?.data ?? response.data;
+    products.value = Array.isArray(raw) ? raw : [];
+  } catch (e) {
+    if (!cancelled) console.error("Failed to search products:", e);
   } finally {
     if (!cancelled) loading.value = false;
   }
@@ -72,10 +80,13 @@ const filterByCategory = async (categoryId) => {
     }
     const response = await getProducts();
     if (cancelled) return;
-    const data = response.data.data || response.data;
+    const raw = response.data?.data?.data ?? response.data?.data ?? response.data;
+    const data = Array.isArray(raw) ? raw : [];
     products.value = data.filter(
       (p) => Number(p.category_id) === Number(categoryId),
     );
+  } catch (e) {
+    if (!cancelled) console.error("Failed to filter products:", e);
   } finally {
     if (!cancelled) loading.value = false;
   }
@@ -115,10 +126,10 @@ onUnmounted(() => {
       <section v-scroll-reveal="'fade-right'" class="content">
         <div class="content-header">
           <h1 class="page-title">
-            {{ selectedCategory ? "Filtered Products" : "All Products" }}
+            {{ selectedCategory ? t('products.filteredProducts') : t('products.allProducts') }}
           </h1>
           <p class="page-subtitle">
-            {{ products.length }} products found
+            {{ t('products.productsFound', { count: products.length }) }}
           </p>
         </div>
 
@@ -130,15 +141,15 @@ onUnmounted(() => {
             </svg>
             <input
               v-model="keyword"
-              placeholder="Search products..."
+              :placeholder="t('products.searchPlaceholder')"
               class="search-input"
             />
           </div>
 
           <select v-model="sortBy" class="sort-select">
-            <option value="default">Sort by: Featured</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
+            <option value="default">{{ t('products.sortFeatured') }}</option>
+            <option value="price-asc">{{ t('products.sortPriceLow') }}</option>
+            <option value="price-desc">{{ t('products.sortPriceHigh') }}</option>
           </select>
         </div>
 
@@ -165,8 +176,8 @@ onUnmounted(() => {
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.3-4.3" />
           </svg>
-          <p>No products found</p>
-          <p class="empty-sub">Try adjusting your search or filter</p>
+          <p>{{ t('products.noProductsFound') }}</p>
+          <p class="empty-sub">{{ t('products.noProductsHint') }}</p>
         </div>
 
         <div v-else class="grid" data-scroll-reveal-stagger>

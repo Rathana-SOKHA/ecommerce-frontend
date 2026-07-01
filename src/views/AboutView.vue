@@ -1,65 +1,68 @@
 <script setup>
-import { ref } from "vue";
+import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import MainLayout from "../layouts/MainLayout.vue";
+import { useI18n } from "vue-i18n";
 
-const stats = ref([
-  { value: "12,500+", label: "Happy Customers" },
-  { value: "150+", label: "Fruit Varieties" },
-  { value: "98%", label: "Satisfaction Rate" },
-  { value: "48hrs", label: "Avg. Delivery Time" },
+const { t } = useI18n();
+
+const stats = computed(() => [
+  { value: "12,500+", label: t('about.stat1') },
+  { value: "150+", label: t('about.stat2') },
+  { value: "98%", label: t('about.stat3') },
+  { value: "48hrs", label: t('about.stat4') },
 ]);
 
-const values = [
+const values = computed(() => [
   {
     icon: "M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5",
-    title: "Farm-Fresh Quality",
-    desc: "We source directly from trusted local farms to ensure every fruit is picked at peak ripeness and delivered with maximum flavor and nutrition.",
+    title: t('about.value1Title'),
+    desc: t('about.value1Desc'),
   },
   {
     icon: "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8Z",
-    title: "Sustainability First",
-    desc: "We're committed to eco-friendly practices — from plastic-free packaging to supporting organic farming and reducing food waste at every step.",
+    title: t('about.value2Title'),
+    desc: t('about.value2Desc'),
   },
   {
     icon: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
-    title: "Community Roots",
-    desc: "We partner with local growers, fair-trade cooperatives, and community markets to support farmers and bring you the freshest seasonal produce.",
+    title: t('about.value3Title'),
+    desc: t('about.value3Desc'),
   },
   {
     icon: "M9 18V5l12-2v13 M6 9l3-3 3 3",
-    title: "Transparent Sourcing",
-    desc: "Every fruit tells a story. We trace each batch from farm to table so you know exactly where your food comes from and how it was grown.",
+    title: t('about.value4Title'),
+    desc: t('about.value4Desc'),
   },
-];
+]);
 
-const team = [
-  { name: "Sophea Chan", role: "Founder & CEO", bio: "Former agronomist with a passion for connecting local farmers to urban communities." },
-  { name: "Rathana Sok", role: "Head of Operations", bio: "Ensures every fruit is hand-picked, carefully packed, and delivered fresh within 48 hours." },
-  { name: "Malin Khiev", role: "Master Grader", bio: "With 15 years of experience, she personally selects only the finest fruits for our customers." },
-  { name: "Vannak Phal", role: "Customer Happiness", bio: "Leads our support team to make sure every customer feels valued and heard." },
-];
+const team = computed(() => [
+  { name: t('about.teamMember1Name'), role: t('about.teamMember1Role'), bio: t('about.teamMember1Bio') },
+  { name: t('about.teamMember2Name'), role: t('about.teamMember2Role'), bio: t('about.teamMember2Bio') },
+  { name: t('about.teamMember3Name'), role: t('about.teamMember3Role'), bio: t('about.teamMember3Bio') },
+  { name: t('about.teamMember4Name'), role: t('about.teamMember4Role'), bio: t('about.teamMember4Bio') },
+]);
 
-const testimonials = [
+const testimonials = computed(() => [
   {
-    quote: "The mangoes were the sweetest I've ever had! You can really taste the difference when fruit is properly sourced and handled with care.",
+    quote: t('about.testimonial1'),
     name: "Srey Mom",
     location: "Phnom Penh",
     rating: 5,
   },
   {
-    quote: "I love the weekly fruit box subscription. It's introduced me to varieties I'd never tried before. The dragon fruit is incredible!",
+    quote: t('about.testimonial2'),
     name: "David Chen",
     location: "Siem Reap",
     rating: 5,
   },
   {
-    quote: "Finally, an online fruit shop that delivers what it promises. Everything arrived perfectly ripe and beautifully packaged. Will definitely order again.",
+    quote: t('about.testimonial3'),
     name: "Linda Mok",
     location: "Battambang",
     rating: 5,
   },
-];
+]);
 
 </script>
 
@@ -73,21 +76,17 @@ const testimonials = [
         <div class="hero-shape s3"></div>
       </div>
       <div class="hero-content">
-        <span class="hero-eyebrow">Our Story</span>
-        <h1>From Farm to Table,<br>With Love</h1>
-        <p class="hero-desc">
-          FreshHarvest was born from a simple belief: everyone deserves access to 
-          fresh, high-quality fruits. What started as a small weekend market stall 
-          has grown into Cambodia's most trusted online fruit delivery service.
-        </p>
+        <span class="hero-eyebrow">{{ t('about.heroEyebrow') }}</span>
+        <h1>{{ t('about.heroTitle') }}</h1>
+        <p class="hero-desc">{{ t('about.heroDesc') }}</p>
         <div class="hero-actions">
           <RouterLink to="/products" class="btn-primary-action">
-            Shop Our Fruits
+            {{ t('about.shopOurFruits') }}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14M12 5l7 7-7 7" />
             </svg>
           </RouterLink>
-          <RouterLink to="/contact" class="btn-secondary-action">Get in Touch</RouterLink>
+          <RouterLink to="/contact" class="btn-secondary-action">{{ t('about.getInTouch') }}</RouterLink>
         </div>
       </div>
       <div class="hero-visual">
@@ -115,43 +114,29 @@ const testimonials = [
     <!-- ─── Our Story ─── -->
     <section v-scroll-reveal="'fade-right'" class="story-section">
       <div class="story-content">
-        <span class="section-eyebrow">How It All Began</span>
-        <h2 class="section-title">A Passion for Perfect Fruit</h2>
+        <span class="section-eyebrow">{{ t('about.howItAllBegan') }}</span>
+        <h2 class="section-title">{{ t('about.storyTitle') }}</h2>
         <div class="story-text">
-          <p>
-            FreshHarvest started in 2020 when founder Sophea Chan noticed a gap in the market. 
-            While Cambodia's rural farms produced some of the most delicious tropical fruits 
-            in Southeast Asia, city-dwellers often struggled to find consistently fresh, 
-            high-quality produce.
-          </p>
-          <p>
-            What began as a small delivery service for friends and family quickly grew through 
-            word-of-mouth. Today, we partner with over 50 family farms across Cambodia, 
-            sourcing everything from classic mangoes and dragon fruit to exotic rambutan 
-            and mangosteen.
-          </p>
-          <p>
-            Every fruit we deliver is hand-picked at peak ripeness, carefully inspected, 
-            and packed with sustainable materials. We're not just selling fruit — we're 
-            building a healthier, more connected community.
-          </p>
+          <p>{{ t('about.storyP1') }}</p>
+          <p>{{ t('about.storyP2') }}</p>
+          <p>{{ t('about.storyP3') }}</p>
         </div>
       </div>
       <div class="story-visual">          <div class="story-card-glow" data-scroll-reveal-stagger>
           <div class="story-card" v-scroll-reveal="'fade-right'">
             <div class="story-card-icon">🌱</div>
-            <h3>Farm Direct</h3>
-            <p>We source directly from local growers, cutting out middlemen and ensuring fair prices for farmers.</p>
+            <h3>{{ t('about.farmDirect') }}</h3>
+            <p>{{ t('about.farmDirectDesc') }}</p>
           </div>
           <div class="story-card" v-scroll-reveal="'fade-right'">
             <div class="story-card-icon">🧺</div>
-            <h3>Hand-Selected</h3>
-            <p>Each fruit is personally inspected by our master graders to meet strict quality standards.</p>
+            <h3>{{ t('about.handSelected') }}</h3>
+            <p>{{ t('about.handSelectedDesc') }}</p>
           </div>
           <div class="story-card" v-scroll-reveal="'fade-right'">
             <div class="story-card-icon">🚚</div>
-            <h3>48hr Delivery</h3>
-            <p>From harvest to your doorstep in under 48 hours, preserving freshness and flavor.</p>
+            <h3>{{ t('about.delivery48hr') }}</h3>
+            <p>{{ t('about.delivery48hrDesc') }}</p>
           </div>
         </div>
       </div>
@@ -160,9 +145,9 @@ const testimonials = [
     <!-- ─── Our Values ─── -->
     <section v-scroll-reveal class="values-section">
       <div class="values-header">
-        <span class="section-eyebrow">What We Stand For</span>
-        <h2 class="section-title">Our Core Values</h2>
-        <p class="section-subtitle">These principles guide every decision we make and every fruit we deliver.</p>
+        <span class="section-eyebrow">{{ t('about.whatWeStandFor') }}</span>
+        <h2 class="section-title">{{ t('about.coreValues') }}</h2>
+        <p class="section-subtitle">{{ t('about.valuesDesc') }}</p>
       </div>
       <div class="values-grid" data-scroll-reveal-stagger>
         <div v-for="(value, index) in values" :key="index" class="value-card" v-scroll-reveal>
@@ -180,9 +165,9 @@ const testimonials = [
     <!-- ─── Team ─── -->
     <section v-scroll-reveal="'fade-left'" class="team-section">
       <div class="team-header">
-        <span class="section-eyebrow">Meet the Team</span>
-        <h2 class="section-title">The People Behind FreshHarvest</h2>
-        <p class="section-subtitle">A dedicated team passionate about bringing you the freshest fruits every day.</p>
+        <span class="section-eyebrow">{{ t('about.meetTheTeam') }}</span>
+        <h2 class="section-title">{{ t('about.teamTitle') }}</h2>
+        <p class="section-subtitle">{{ t('about.teamDesc') }}</p>
       </div>
       <div class="team-grid" data-scroll-reveal-stagger>
         <div v-for="member in team" :key="member.name" class="team-card" v-scroll-reveal>
@@ -199,9 +184,9 @@ const testimonials = [
     <!-- ─── Testimonials ─── -->
     <section v-scroll-reveal class="testimonials-section">
       <div class="testimonials-header">
-        <span class="section-eyebrow">Customer Love</span>
-        <h2 class="section-title">What Our Customers Say</h2>
-        <p class="section-subtitle">Real reviews from real fruit lovers.</p>
+        <span class="section-eyebrow">{{ t('about.customerLove') }}</span>
+        <h2 class="section-title">{{ t('about.testimonialsTitle') }}</h2>
+        <p class="section-subtitle">{{ t('about.testimonialsDesc') }}</p>
       </div>
       <div class="testimonials-grid" data-scroll-reveal-stagger>
         <div v-for="(t, index) in testimonials" :key="index" class="testimonial-card" v-scroll-reveal>
@@ -223,10 +208,10 @@ const testimonials = [
     <!-- ─── CTA Banner ─── -->
     <section v-scroll-reveal="'zoom'" class="cta-banner">
       <div class="cta-content">
-        <h2>Ready to Taste the FreshHarvest Difference?</h2>
-        <p>Join thousands of happy customers and get premium fruits delivered to your door.</p>
+        <h2>{{ t('about.ctaTitle') }}</h2>
+        <p>{{ t('about.ctaDesc') }}</p>
         <RouterLink to="/products" class="btn-primary-action">
-          Start Shopping
+          {{ t('about.startShopping') }}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>

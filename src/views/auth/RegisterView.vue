@@ -3,7 +3,9 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import MainLayout from "../../layouts/MainLayout.vue";
+import { useI18n } from "vue-i18n";
 
+const { t } = useI18n();
 const auth = useAuthStore();
 const router = useRouter();
 
@@ -27,7 +29,7 @@ const handleRegister = async () => {
     });
     showSuccessModal.value = true;
   } catch (err) {
-    error.value = err.response?.data?.message || "Register failed";
+    error.value = err.response?.data?.message || t('auth.registerFailed');
     window.showToast(error.value, 'error');
   } finally {
     loading.value = false;
@@ -45,73 +47,69 @@ const continueToHome = () => {
     <div class="auth-page">
       <div class="auth-card">
       <div class="auth-header">
-        <h1>Create Account</h1>
-        <p>Join ShopHub and start shopping</p>
+        <h1>{{ t('auth.registerTitle') }}</h1>
+        <p>{{ t('auth.registerDesc') }}</p>
       </div>
 
       <form @submit.prevent="handleRegister" class="auth-form">
         <div v-if="error" class="error-message">
           {{ error }}
-        </div>
+        </div>          <div class="form-group">
+            <label for="name">{{ t('auth.fullName') }}</label>
+            <input
+              id="name"
+              v-model="name"
+              type="text"
+              autocomplete="name"
+              :placeholder="t('auth.namePlaceholder')"
+              required
+              :disabled="loading"
+            />
+          </div>
 
         <div class="form-group">
-          <label for="name">Full Name</label>
-          <input
-            id="name"
-            v-model="name"
-            type="text"
-            placeholder="John Doe"
-            required
-            :disabled="loading"
-          />
-        </div>
+          <label for="email">{{ t('auth.email') }}</label>            <input
+              id="email"
+              v-model="email"
+              type="email"
+              autocomplete="email"
+              :placeholder="t('auth.emailPlaceholder')"
+              required
+              :disabled="loading"
+            />
+        </div>          <div class="form-group">
+            <label for="password">{{ t('auth.password') }}</label>
+            <input
+              id="password"
+              v-model="password"
+              type="password"
+              autocomplete="new-password"
+              :placeholder="t('auth.passwordMin')"
+              required
+              minlength="8"
+              :disabled="loading"
+            />
+          </div>          <div class="form-group">
+            <label for="confirm">{{ t('auth.confirmPassword') }}</label>
+            <input
+              id="confirm"
+              v-model="password_confirmation"
+              type="password"
+              autocomplete="new-password"
+              :placeholder="t('auth.confirmPlaceholder')"
+              required
+              :disabled="loading"
+            />
+          </div>
 
-        <div class="form-group">
-          <label for="email">Email</label>
-          <input
-            id="email"
-            v-model="email"
-            type="email"
-            placeholder="you@example.com"
-            required
-            :disabled="loading"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input
-            id="password"
-            v-model="password"
-            type="password"
-            placeholder="Min. 8 characters"
-            required
-            minlength="8"
-            :disabled="loading"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="confirm">Confirm Password</label>
-          <input
-            id="confirm"
-            v-model="password_confirmation"
-            type="password"
-            placeholder="Re-enter your password"
-            required
-            :disabled="loading"
-          />
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-full" :disabled="loading">
-          <span v-if="loading">Creating account...</span>
-          <span v-else>Create Account</span>
+        <button type="submit" class="btn btn-primary btn-full" :disabled="loading">            <span v-if="loading">{{ t('auth.creatingAccount') }}</span>
+            <span v-else>{{ t('auth.createAccount') }}</span>
         </button>
       </form>
 
       <p class="auth-footer">
-        Already have an account?
-        <RouterLink to="/login" class="link">Sign in</RouterLink>
+        {{ t('auth.hasAccount') }}
+        <RouterLink to="/login" class="link">{{ t('auth.signInLink') }}</RouterLink>
       </p>
       </div>
     </div>
@@ -119,10 +117,10 @@ const continueToHome = () => {
     <div v-if="showSuccessModal" class="modal-backdrop">
       <div class="success-card" role="dialog" aria-modal="true" aria-labelledby="success-title">
         <div class="success-icon">OK</div>
-        <h2 id="success-title">Account Created Successfully</h2>
-        <p>Your new account is ready. You can now continue shopping with ShopHub.</p>
+        <h2 id="success-title">{{ t('auth.accountCreated') }}</h2>
+        <p>{{ t('auth.accountCreatedDesc') }}</p>
         <button class="btn btn-primary btn-full" @click="continueToHome">
-          Continue
+          {{ t('auth.continue') }}
         </button>
       </div>
     </div>

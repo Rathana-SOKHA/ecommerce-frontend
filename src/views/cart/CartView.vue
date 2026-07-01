@@ -3,7 +3,10 @@ import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import MainLayout from "../../layouts/MainLayout.vue";
 import { useCartStore } from "../../stores/cart";
+import { PLACEHOLDER_IMAGE } from "../../utils/constants";
+import { useI18n } from "vue-i18n";
 
+const { t } = useI18n();
 const router = useRouter();
 const storageUrl = import.meta.env.VITE_STORAGE_URL;
 const cart = useCartStore();
@@ -31,17 +34,17 @@ const handleQuantityChange = async (itemId, newQuantity) => {
     await cart.updateCart(itemId, newQuantity);
   } catch (error) {
     console.error("Failed to update cart:", error);
-    window.showToast?.("Failed to update cart", "error");
+    window.showToast?.(t('cart.failedUpdate'), "error");
   }
 };
 
 const handleRemove = async (itemId) => {
   try {
     await cart.removeFromCart(itemId);
-    window.showToast?.("Item removed from cart", "success");
+    window.showToast?.(t('cart.itemRemoved'), "success");
   } catch (error) {
     console.error("Failed to remove item:", error);
-    window.showToast?.("Failed to remove item", "error");
+    window.showToast?.(t('cart.failedRemove'), "error");
   }
 };
 
@@ -51,6 +54,11 @@ const handleCheckout = () => {
 
 const imageLoaded = ref({});
 const onImageLoad = (id) => {
+  imageLoaded.value[id] = true;
+};
+
+const handleImageError = (id, e) => {
+  e.target.src = PLACEHOLDER_IMAGE;
   imageLoaded.value[id] = true;
 };
 
@@ -71,9 +79,9 @@ onMounted(async () => {
     <div class="page">
       <div class="page-header">
         <div class="header-left">
-          <h1 class="page-title">Shopping Cart</h1>
+          <h1 class="page-title">{{ t('cart.title') }}</h1>
           <p class="page-subtitle">
-            {{ totalItems }} {{ totalItems === 1 ? "item" : "items" }} in your cart
+            {{ t('cart.itemsInCart', { count: totalItems, items: totalItems === 1 ? t('cart.item') : t('cart.items') }) }}
           </p>
         </div>
         <RouterLink
@@ -84,14 +92,14 @@ onMounted(async () => {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          Continue Shopping
+          {{ t('cart.continueShopping') }}
         </RouterLink>
       </div>
 
       <!-- Loading -->
       <div v-if="loading" class="loading-state">
         <div class="spinner"></div>
-        <p>Loading cart...</p>
+        <p>{{ t('cart.loadingCart') }}</p>
       </div>
 
       <!-- Empty -->
@@ -103,10 +111,10 @@ onMounted(async () => {
             <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
           </svg>
         </div>
-        <h3>Your cart is empty</h3>
-        <p class="empty-sub">Looks like you haven't added any fruits yet!</p>
+        <h3>{{ t('cart.emptyTitle') }}</h3>
+        <p class="empty-sub">{{ t('cart.emptyDesc') }}</p>
         <RouterLink to="/products" class="btn-primary-action">
-          Start Shopping
+          {{ t('cart.startShopping') }}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>
@@ -134,6 +142,7 @@ onMounted(async () => {
                   :class="{ loaded: imageLoaded[item.product.id] }"
                   loading="lazy"
                   @load="onImageLoad(item.product.id)"
+                  @error="(e) => handleImageError(item.product.id, e)"
                 />
 
                 <!-- Hover overlay -->
@@ -143,7 +152,7 @@ onMounted(async () => {
                       <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
                       <circle cx="12" cy="12" r="3" />
                     </svg>
-                    View
+                    {{ t('cart.imageView') }}
                   </span>
                 </div>
 
@@ -156,7 +165,7 @@ onMounted(async () => {
                 <button
                   class="remove-btn-floating"
                   @click.prevent="handleRemove(item.id)"
-                  title="Remove item"
+                  :title="t('cart.removeItem')"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M18 6 6 18M6 6l12 12" />
@@ -174,10 +183,10 @@ onMounted(async () => {
                 {{ item.product.name }}
               </RouterLink>
 
-              <span class="unit-price">${{ Number(item.product.price).toFixed(2) }} each</span>
+              <span class="unit-price">${{ Number(item.product.price).toFixed(2) }} {{ t('cart.each') }}</span>
 
               <div class="quantity-block">
-                <label class="qty-label">Quantity</label>
+                <label class="qty-label">{{ t('cart.quantity') }}</label>
                 <div class="qty-controls">
                   <button
                     class="qty-btn"
@@ -207,7 +216,7 @@ onMounted(async () => {
 
               <!-- Item total -->
               <div class="item-subtotal">
-                <span class="subtotal-label">Subtotal</span>
+                <span class="subtotal-label">{{ t('cart.subtotal') }}</span>
                 <span class="subtotal-value">${{ (item.product.price * item.quantity).toFixed(2) }}</span>
               </div>
 
@@ -219,7 +228,7 @@ onMounted(async () => {
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01" />
                 </svg>
-                Only {{ item.product.stock }} left in stock
+                {{ t('cart.onlyLeft', { count: item.product.stock }) }}
               </div>
             </div>
           </div>
@@ -227,7 +236,7 @@ onMounted(async () => {
 
         <!-- Summary -->
         <div class="summary">
-          <h2 class="summary-title">Order Summary</h2>
+          <h2 class="summary-title">{{ t('cart.orderSummary') }}</h2>
 
           <div class="summary-items-preview" v-if="cart.items.length > 0">
             <div
@@ -239,6 +248,7 @@ onMounted(async () => {
                 :src="`${storageUrl}/${item.product.image}`"
                 :alt="item.product.name"
                 class="mini-thumb"
+                @error="(e) => { e.target.src = PLACEHOLDER_IMAGE }"
               />
               <div class="mini-info">
                 <span class="mini-name">{{ item.product.name }}</span>
@@ -247,7 +257,7 @@ onMounted(async () => {
               <span class="mini-price">${{ (item.product.price * item.quantity).toFixed(2) }}</span>
             </div>
             <div v-if="cart.items.length > 4" class="more-items">
-              +{{ cart.items.length - 4 }} more items
+              {{ t('cart.moreItems', { count: cart.items.length - 4 }) }}
             </div>
           </div>
 
@@ -255,20 +265,20 @@ onMounted(async () => {
 
           <div class="summary-row">
             <span class="row-label">
-              Subtotal
-              <span class="row-count">({{ totalItems }} items)</span>
+              {{ t('cart.subtotal') }}
+              <span class="row-count">({{ totalItems }} {{ t('cart.items') }})</span>
             </span>
             <span class="row-value">${{ cartTotal.toFixed(2) }}</span>
           </div>
 
           <div class="summary-row">
-            <span class="row-label">Shipping</span>
+            <span class="row-label">{{ t('cart.shipping') }}</span>
             <span class="row-value shipping" :class="{ free: shippingCost === 0 }">
               <span v-if="shippingCost === 0">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
-                Free
+                {{ t('cart.free') }}
               </span>
               <span v-else>${{ shippingCost.toFixed(2) }}</span>
             </span>
@@ -281,18 +291,18 @@ onMounted(async () => {
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
             </svg>
-            Add ${{ (50 - cartTotal).toFixed(2) }} more for free shipping
+            {{ t('cart.freeShippingHint', { amount: (50 - cartTotal).toFixed(2) }) }}
           </div>
 
           <div class="summary-divider"></div>
 
           <div class="summary-row total-row">
-            <span class="total-label">Total</span>
+            <span class="total-label">{{ t('cart.total') }}</span>
             <span class="total-value">${{ totalAmount.toFixed(2) }}</span>
           </div>
 
           <button class="checkout-btn" @click="handleCheckout">
-            Proceed to Checkout
+            {{ t('cart.proceedToCheckout') }}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14M12 5l7 7-7 7" />
             </svg>
@@ -302,7 +312,7 @@ onMounted(async () => {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M19 12H5M12 19l-7-7 7-7" />
             </svg>
-            Continue Shopping
+            {{ t('cart.continueShopping') }}
           </RouterLink>
         </div>
       </div>

@@ -8,9 +8,12 @@ import { useAuthStore } from "../../stores/auth";
 import MainLayout from "../../layouts/MainLayout.vue";
 import ProductCard from "../../components/products/ProductCard.vue";
 import CartPopup from "../../components/common/CartPopup.vue";
+import { PLACEHOLDER_IMAGE } from "../../utils/constants";
+import { useI18n } from "vue-i18n";
 import { getProductById, getProducts } from "../../api/product";
 import { getProductReviews, createReview } from "../../api/review";
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const cart = useCartStore();
@@ -40,6 +43,11 @@ const popup = ref(null);
 
 const imageLoaded = ref(false);
 const imageZoomed = ref(false);
+
+const handleImageError = (e) => {
+  e.target.src = PLACEHOLDER_IMAGE;
+  imageLoaded.value = true;
+};
 let cancelled = false;
 
 const fetchProduct = async () => {
@@ -53,7 +61,7 @@ const fetchProduct = async () => {
     product.value = response.data.data;
   } catch (err) {
     if (cancelled) return;
-    error.value = err.message || "Failed to load product";
+    error.value = err.message || t('productDetail.failed');
     console.error(err);
   } finally {
     if (!cancelled) loading.value = false;
@@ -91,7 +99,7 @@ const fetchReviews = async () => {
 
 const handleAddToCart = async () => {
   if (!auth.isLoggedIn) {
-    popup.value?.show('Login Required', 'Please login to add products to your cart.', 'error');
+    popup.value?.show(t('productDetail.loginRequired'), t('productDetail.loginToAddCart'), 'error');
     router.push({
       path: "/login",
       query: { redirect: route.fullPath },
@@ -103,10 +111,10 @@ const handleAddToCart = async () => {
   try {
     await cart.addToCart(product.value.id, quantity.value);
     quantity.value = 1;
-    popup.value?.show('Added to Cart!', `${product.value.name} has been added to your cart.`);
+    popup.value?.show(t('productDetail.addedToCart'), t('productDetail.addedToCartMsg', { name: product.value.name }));
   } catch (error) {
     console.error('Failed to add to cart:', error);
-    popup.value?.show('Failed', 'Could not add the item to cart.', 'error');
+    popup.value?.show(t('productDetail.failed'), t('productDetail.failedCart'), 'error');
   } finally {
     addingToCart.value = false;
   }
@@ -114,7 +122,7 @@ const handleAddToCart = async () => {
 
 const handleAddToWishlist = async () => {
   if (!auth.isLoggedIn) {
-    popup.value?.show('Login Required', 'Please login to save products to your wishlist.', 'error');
+    popup.value?.show(t('productDetail.loginRequired'), t('productDetail.loginToAddWishlist'), 'error');
     router.push({
       path: "/login",
       query: { redirect: route.fullPath },
@@ -125,10 +133,10 @@ const handleAddToWishlist = async () => {
   addingToWishlist.value = true;
   try {
     await wishlist.addToWishlist(product.value.id);
-    popup.value?.show('Added to Wishlist!', `${product.value.name} has been added to your wishlist.`);
+    popup.value?.show(t('productDetail.savedToWishlist'), t('productDetail.addedToWishlistMsg', { name: product.value.name }));
   } catch (error) {
     console.error('Failed to add to wishlist:', error);
-    popup.value?.show('Failed', 'Could not add the item to wishlist.', 'error');
+    popup.value?.show(t('productDetail.failed'), t('productDetail.failedWishlist'), 'error');
   } finally {
     addingToWishlist.value = false;
   }
@@ -144,30 +152,33 @@ const increaseQuantity = () => {
 
 const handleSubmitReview = async () => {
   if (!auth.isLoggedIn) {
-    popup.value?.show('Login Required', 'Please login to write a review.', 'error');
+    popup.value?.show(t('productDetail.loginRequired'), t('productDetail.loginToReview'), 'error');
     return;
   }
 
   if (!reviewForm.value.comment.trim()) {
-    reviewError.value = 'Please enter your review comment.';
+    reviewError.value = t('productDetail.reviewErrorComment');
     return;
   }
 
   if (reviewForm.value.comment.trim().length < 10) {
-    reviewError.value = 'Review must be at least 10 characters.';
+    reviewError.value = t('productDetail.reviewErrorLength');
     return;
   }
 
   reviewError.value = '';
   submittingReview.value = true;
   try {
-    await createReview(product.value.id, reviewForm.value);
+    await createReview(product.value.id, {
+      ...reviewForm.value,
+      product_id: product.value.id
+    });
     reviewForm.value = { rating: 5, comment: '' };
     showReviewForm.value = false;
     await fetchReviews();
-    popup.value?.show('Review Submitted', 'Your review has been posted successfully!');
+    popup.value?.show(t('productDetail.reviewSubmitted'), t('productDetail.reviewSuccess'));
   } catch (error) {
-    const msg = error.response?.data?.message || 'Failed to submit review. Please try again.';
+    const msg = error.response?.data?.message || t('productDetail.failedReview');
     popup.value?.show('Failed', msg, 'error');
     console.error(error);
   } finally {
@@ -188,7 +199,7 @@ const ratingDistribution = computed(() => {
 });
 
 const isWishlisted = computed(() =>
-  wishlist.items.some((item) => item.id === product.value?.id || item.product_id === product.value?.id)
+  (wishlist.items || []).some((item) => item.id === product.value?.id || item.product_id === product.value?.id)
 );
 
 onMounted(async () => {
@@ -232,7 +243,7 @@ onUnmounted(() => {
       </div>
       <p>{{ error }}</p>
       <RouterLink to="/products" class="btn-primary-action">
-        Browse Products
+        {{ t('productDetail.browseProducts') }}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 12h14M12 5l7 7-7 7" />
         </svg>
@@ -246,13 +257,12 @@ onUnmounted(() => {
         <RouterLink to="/">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          </svg>
-          Home
+          </svg>            {{ t('productDetail.home') }}
         </RouterLink>
         <svg class="sep" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="m9 18 6-6-6-6" />
         </svg>
-        <RouterLink to="/products">Products</RouterLink>
+        <RouterLink to="/products">{{ t('productDetail.products') }}</RouterLink>
         <svg class="sep" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="m9 18 6-6-6-6" />
         </svg>
@@ -275,6 +285,7 @@ onUnmounted(() => {
               class="product-image"
               :class="{ loaded: imageLoaded }"
               @load="imageLoaded = true"
+              @error="handleImageError"
             />
 
             <!-- Zoom hint -->
@@ -282,13 +293,13 @@ onUnmounted(() => {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6M8 11h6" />
               </svg>
-              <span>{{ imageZoomed ? "Click to close" : "Click to zoom" }}</span>
+              <span>{{ imageZoomed ? t('productDetail.clickToClose') : t('productDetail.clickToZoom') }}</span>
             </div>
 
             <!-- Stock badge -->
             <span class="stock-badge" :class="product.stock > 0 ? 'in-stock' : 'out-stock'">
               <span class="badge-dot"></span>
-              {{ product.stock > 0 ? "In Stock" : "Out of Stock" }}
+              {{ product.stock > 0 ? t('productDetail.inStock') : t('productDetail.outOfStock') }}
             </span>
 
             <!-- Wishlist button (floating on image) -->
@@ -312,7 +323,7 @@ onUnmounted(() => {
           <!-- Image thumbnails -->
           <div class="image-thumbs" v-if="imageLoaded">
             <div class="thumb active">
-              <img :src="`${storageUrl}/${product.image}`" :alt="product.name" />
+              <img :src="`${storageUrl}/${product.image}`" :alt="product.name" @error="handleImageError" />
             </div>
             <div class="thumb thumb-more">
               <div class="thumb-overlay">
@@ -337,12 +348,12 @@ onUnmounted(() => {
           <div class="price-row">
             <div class="price-main">
               <span class="price">${{ Number(product.price).toFixed(2) }}</span>
-              <span class="price-unit">/ piece</span>
+              <span class="price-unit">{{ t('productDetail.perPiece') }}</span>
             </div>
             <div class="stock-status" :class="product.stock > 0 ? 'available' : 'unavailable'">
               <span class="status-dot"></span>
               <span v-if="product.stock > 0 && product.stock <= 5" class="status-text low">
-                Only {{ product.stock }} left in stock
+                {{ t('productDetail.onlyLeft', { count: product.stock }) }}
               </span>
               <span v-else-if="product.stock > 0" class="status-text">In Stock</span>
               <span v-else class="status-text">Out of Stock</span>
@@ -355,19 +366,19 @@ onUnmounted(() => {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              <span>Farm-fresh quality</span>
+              <span>{{ t('productDetail.farmFreshQuality') }}</span>
             </div>
             <div class="highlight-item">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              <span>Free shipping over $50</span>
+              <span>{{ t('productDetail.freeShippingOver') }}</span>
             </div>
             <div class="highlight-item">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              <span>30-day satisfaction guarantee</span>
+              <span>{{ t('productDetail.satisfactionGuarantee') }}</span>
             </div>
           </div>
 
@@ -403,7 +414,7 @@ onUnmounted(() => {
                 <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
               </svg>
               <span v-if="addingToCart" class="btn-spinner"></span>
-              <span>{{ addingToCart ? "Adding..." : product.stock > 0 ? "Add to Cart" : "Out of Stock" }}</span>
+              <span>{{ addingToCart ? t('productDetail.addingToCart') : product.stock > 0 ? t('productDetail.addToCart') : t('productDetail.outOfStock') }}</span>
             </button>
           </div>
 
@@ -421,34 +432,34 @@ onUnmounted(() => {
               >
                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.62a5.5 5.5 0 0 0 0-7.78z" />
               </svg>
-              {{ isWishlisted ? "Saved to Wishlist" : "Add to Wishlist" }}
+              {{ isWishlisted ? t('productDetail.savedToWishlist') : t('productDetail.addToWishlist') }}
             </button>
 
             <RouterLink to="/products" class="extra-btn back-btn">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M19 12H5M12 19l-7-7 7-7" />
               </svg>
-              Back to Products
+              {{ t('productDetail.backToProducts') }}
             </RouterLink>
           </div>
 
           <!-- Meta details -->
           <div class="meta-panel">
             <div class="meta-item">
-              <span class="meta-label">Category</span>
+              <span class="meta-label">{{ t('productDetail.category') }}</span>
               <span class="meta-value">{{ product.category?.name }}</span>
             </div>
             <div class="meta-divider"></div>
             <div class="meta-item">
-              <span class="meta-label">Stock Status</span>
+              <span class="meta-label">{{ t('productDetail.stockStatus') }}</span>
               <span class="meta-value" :class="product.stock > 0 ? 'text-green' : 'text-red'">
-                {{ product.stock > 0 ? `${product.stock} available` : "Out of stock" }}
+                {{ product.stock > 0 ? t('productDetail.available', { count: product.stock }) : t('productDetail.outOfStock') }}
               </span>
             </div>
             <div class="meta-divider"></div>
             <div class="meta-item">
-              <span class="meta-label">Delivery</span>
-              <span class="meta-value">48hrs from farm</span>
+              <span class="meta-label">{{ t('productDetail.delivery') }}</span>
+              <span class="meta-value">{{ t('productDetail.deliveryEstimate') }}</span>
             </div>
           </div>
 
@@ -458,19 +469,19 @@ onUnmounted(() => {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
               </svg>
-              <span>Secure checkout</span>
+              <span>{{ t('productDetail.secureCheckout') }}</span>
             </div>
             <div class="trust-item">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
-              <span>Freshness guarantee</span>
+              <span>{{ t('productDetail.freshnessGuarantee') }}</span>
             </div>
             <div class="trust-item">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
               </svg>
-              <span>Eco-friendly packaging</span>
+              <span>{{ t('productDetail.ecoPackaging') }}</span>
             </div>
           </div>
         </div>
@@ -480,11 +491,11 @@ onUnmounted(() => {
       <section v-if="relatedProducts.length > 0" v-scroll-reveal class="related-section">
         <div class="section-header">
           <div>
-            <span class="section-eyebrow">You Might Also Like</span>
-            <h2 class="section-title">Related Fruits</h2>
+            <span class="section-eyebrow">{{ t('productDetail.youMightAlsoLike') }}</span>
+            <h2 class="section-title">{{ t('productDetail.relatedFruits') }}</h2>
           </div>
           <RouterLink to="/products" class="see-all">
-            View All
+            {{ t('productDetail.viewAll') }}
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14M12 5l7 7-7 7" />
             </svg>
@@ -504,8 +515,8 @@ onUnmounted(() => {
       <section v-scroll-reveal class="reviews-section">
         <div class="reviews-header">
           <div>
-            <span class="section-eyebrow">Customer Feedback</span>
-            <h2 class="section-title">Reviews</h2>
+            <span class="section-eyebrow">{{ t('productDetail.customerFeedback') }}</span>
+            <h2 class="section-title">{{ t('productDetail.reviews') }}</h2>
           </div>
         </div>
 
@@ -516,7 +527,7 @@ onUnmounted(() => {
             <div class="rating-stars-display">
               <span v-for="i in 5" :key="i" class="star" :class="{ filled: i <= Math.round(Number(averageRating)) }">★</span>
             </div>
-            <span class="rating-total">{{ reviews.length }} {{ reviews.length === 1 ? 'review' : 'reviews' }}</span>
+            <span class="rating-total">            {{ reviews.length }} {{ reviews.length === 1 ? t('productDetail.review') : t('productDetail.reviews') }}</span>
           </div>
           <div class="rating-bars">
             <div v-for="star in 5" :key="star" class="bar-row">
@@ -542,19 +553,19 @@ onUnmounted(() => {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 5v14M5 12h14" />
             </svg>
-            Write a Review
+            {{ t('productDetail.writeReview') }}
           </button>
           <p v-else-if="!auth.isLoggedIn" class="login-to-review">
-            <RouterLink to="/login">Log in</RouterLink> to write a review
+            <RouterLink to="/login">{{ t('auth.signIn') }}</RouterLink> {{ t('productDetail.loginToReview') }}
           </p>
         </div>
 
         <!-- Review form -->
         <div v-if="showReviewForm" class="review-form-card">
-          <h3>Share Your Experience</h3>
+          <h3>{{ t('productDetail.shareExperience') }}</h3>
           <form @submit.prevent="handleSubmitReview">
             <div class="form-group">
-              <label>Rating</label>
+              <label>{{ t('productDetail.rating') }}</label>
               <div class="rating-selector">
                 <button
                   v-for="star in 5"
@@ -573,11 +584,11 @@ onUnmounted(() => {
             </div>
 
             <div class="form-group">
-              <label for="comment">Your Review</label>
+              <label for="comment">{{ t('productDetail.yourReview') }}</label>
               <textarea
                 id="comment"
                 v-model="reviewForm.comment"
-                placeholder="What did you think of this fruit? Share your experience..."
+                :placeholder="t('productDetail.reviewPlaceholder')"
                 rows="4"
                 required
                 :disabled="submittingReview"
@@ -589,10 +600,10 @@ onUnmounted(() => {
             <div class="form-actions">
               <button type="submit" class="btn-primary-action small" :disabled="submittingReview">
                 <span v-if="submittingReview" class="btn-spinner light"></span>
-                <span v-else>Submit Review</span>
+                <span v-else>{{ t('productDetail.submitReview') }}</span>
               </button>
               <button type="button" @click="showReviewForm = false" class="btn-cancel" :disabled="submittingReview">
-                Cancel
+                {{ t('productDetail.cancel') }}
               </button>
             </div>
           </form>
@@ -601,7 +612,7 @@ onUnmounted(() => {
         <!-- Loading reviews -->
         <div v-if="loadingReviews" class="loading-state-inline">
           <div class="spinner"></div>
-          <p>Loading reviews...</p>
+          <p>{{ t('productDetail.loadingReviews') }}</p>
         </div>
 
         <!-- Empty reviews -->
@@ -611,7 +622,7 @@ onUnmounted(() => {
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
           </div>
-          <p>No reviews yet. Be the first to review this product!</p>
+          <p>{{ t('productDetail.noReviewsYet') }}</p>
         </div>
 
         <!-- Reviews list -->
@@ -622,7 +633,7 @@ onUnmounted(() => {
             </div>
             <div class="review-body">
               <div class="review-top">
-                <span class="reviewer-name">{{ review.user?.name || 'Anonymous' }}</span>
+                <span class="reviewer-name">                {{ review.user?.name || t('productDetail.anonymous') }}</span>
                 <span class="review-date">{{ new Date(review.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}</span>
               </div>
               <div class="review-rating-stars">
@@ -634,6 +645,7 @@ onUnmounted(() => {
         </div>
       </section>
     </div>
+
 
     <CartPopup ref="popup" />
   </MainLayout>

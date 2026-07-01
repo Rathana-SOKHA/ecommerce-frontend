@@ -4,7 +4,9 @@ import { useAuthStore } from "../../stores/auth";
 import { updateProfile, changePassword } from "../../api/auth";
 import MainLayout from "../../layouts/MainLayout.vue";
 import CartPopup from "../../components/common/CartPopup.vue";
+import { useI18n } from "vue-i18n";
 
+const { t } = useI18n();
 const auth = useAuthStore();
 const loading = ref(false);
 const error = ref(null);
@@ -36,7 +38,7 @@ onMounted(async () => {
     editForm.value.name = auth.user?.name || '';
     editForm.value.email = auth.user?.email || '';
   } catch (err) {
-    error.value = err.message || "Failed to load profile";
+    error.value = err.message || t('profile.loadFailed');
     console.error(err);
   } finally {
     loading.value = false;
@@ -49,9 +51,9 @@ const handleUpdateProfile = async () => {
     await updateProfile(editForm.value);
     await auth.fetchProfile();
     showEditForm.value = false;
-    popup.value?.show('Profile Updated', 'Your profile has been updated successfully.');
+    popup.value?.show(t('profile.profileUpdated'), t('profile.profileUpdatedMsg'));
   } catch (err) {
-    popup.value?.show('Failed', 'Could not update profile. Please try again.', 'error');
+    popup.value?.show(t('profile.updateFailed'), t('profile.updateFailedMsg'), 'error');
     console.error(err);
   } finally {
     updating.value = false;
@@ -75,7 +77,7 @@ const handleChangePassword = async () => {
       password_confirmation: ''
     };
     showPasswordForm.value = false;
-    popup.value?.show('Password Changed', 'Your password has been changed successfully.');
+    popup.value?.show(t('profile.passwordChanged'), t('profile.passwordChangedMsg'));
   } catch (err) {
     const msg = err.response?.data?.message || 'Could not change password. Please try again.';
     popup.value?.show('Failed', msg, 'error');
@@ -91,7 +93,7 @@ const handleChangePassword = async () => {
     <div class="profile-page">
       <div v-if="loading" class="loading-state">
         <div class="spinner"></div>
-        <p>Loading profile...</p>
+        <p>{{ t('profile.loadingProfile') }}</p>
       </div>
 
       <div v-else-if="error" class="error-state">
@@ -100,7 +102,7 @@ const handleChangePassword = async () => {
           <path d="M12 8v4M12 16h.01" />
         </svg>
         <p>{{ error }}</p>
-        <button @click="auth.fetchProfile()" class="btn btn-primary">Retry</button>
+        <button @click="auth.fetchProfile()" class="btn btn-primary">{{ t('profile.retry') }}</button>
       </div>
 
       <div v-else>
@@ -114,89 +116,89 @@ const handleChangePassword = async () => {
 
         <div class="profile-card">
           <div class="card-header">
-            <h2>Profile Information</h2>
+            <h2>{{ t('profile.profileInfo') }}</h2>
             <button @click="showEditForm = !showEditForm" class="btn btn-outline btn-sm">
-              {{ showEditForm ? 'Cancel' : 'Edit' }}
+              {{ showEditForm ? t('profile.cancel') : t('profile.edit') }}
             </button>
           </div>
 
           <div v-if="!showEditForm" class="info-grid">
             <div class="info-item">
-              <span class="label">Full Name</span>
+              <span class="label">{{ t('profile.fullName') }}</span>
               <span class="value">{{ auth.user?.name }}</span>
             </div>
 
             <div class="info-item">
-              <span class="label">Email</span>
+              <span class="label">{{ t('profile.email') }}</span>
               <span class="value">{{ auth.user?.email }}</span>
             </div>
 
             <div class="info-item">
-              <span class="label">Role</span>
+              <span class="label">{{ t('profile.role') }}</span>
               <span class="badge">{{ auth.user?.role }}</span>
             </div>
           </div>
 
           <form v-else @submit.prevent="handleUpdateProfile" class="edit-form">
             <div class="form-group">
-              <label for="name">Full Name</label>
+              <label for="name">{{ t('profile.fullName') }}</label>
               <input
                 id="name"
                 v-model="editForm.name"
                 type="text"
-                placeholder="John Doe"
+                :placeholder="t('auth.namePlaceholder')"
                 required
                 :disabled="updating"
               />
             </div>
 
             <div class="form-group">
-              <label for="email">Email</label>
+              <label for="email">{{ t('profile.email') }}</label>
               <input
                 id="email"
                 v-model="editForm.email"
                 type="email"
-                placeholder="john@example.com"
+                :placeholder="t('auth.emailPlaceholder')"
                 required
                 :disabled="updating"
               />
             </div>
 
             <button type="submit" class="btn btn-primary" :disabled="updating">
-              <span v-if="updating">Updating...</span>
-              <span v-else>Save Changes</span>
+              <span v-if="updating">{{ t('profile.updating') }}</span>
+              <span v-else>{{ t('profile.saveChanges') }}</span>
             </button>
           </form>
         </div>
 
         <div class="profile-card">
           <div class="card-header">
-            <h2>Change Password</h2>
+            <h2>{{ t('profile.changePassword') }}</h2>
             <button @click="showPasswordForm = !showPasswordForm" class="btn btn-outline btn-sm">
-              {{ showPasswordForm ? 'Cancel' : 'Change' }}
+              {{ showPasswordForm ? t('profile.cancel') : t('profile.change') }}
             </button>
           </div>
 
           <form v-if="showPasswordForm" @submit.prevent="handleChangePassword" class="edit-form">
             <div class="form-group">
-              <label for="current_password">Current Password</label>
+              <label for="current_password">{{ t('profile.currentPassword') }}</label>
               <input
                 id="current_password"
                 v-model="passwordForm.current_password"
                 type="password"
-                placeholder="Enter current password"
+                :placeholder="t('profile.currentPasswordPlaceholder')"
                 required
                 :disabled="changingPassword"
               />
             </div>
 
             <div class="form-group">
-              <label for="password">New Password</label>
+              <label for="password">{{ t('profile.newPassword') }}</label>
               <input
                 id="password"
                 v-model="passwordForm.password"
                 type="password"
-                placeholder="Min. 8 characters"
+                :placeholder="t('profile.newPasswordPlaceholder')"
                 required
                 minlength="8"
                 :disabled="changingPassword"
@@ -204,12 +206,12 @@ const handleChangePassword = async () => {
             </div>
 
             <div class="form-group">
-              <label for="password_confirmation">Confirm New Password</label>
+              <label for="password_confirmation">{{ t('profile.confirmNewPassword') }}</label>
               <input
                 id="password_confirmation"
                 v-model="passwordForm.password_confirmation"
                 type="password"
-                placeholder="Re-enter new password"
+                :placeholder="t('profile.confirmPlaceholder')"
                 required
                 :disabled="changingPassword"
                 :class="{ 'input-error': passwordErrors.password_confirmation }"
@@ -218,12 +220,12 @@ const handleChangePassword = async () => {
             </div>
 
             <button type="submit" class="btn btn-primary" :disabled="changingPassword">
-              <span v-if="changingPassword">Changing...</span>
-              <span v-else>Change Password</span>
+              <span v-if="changingPassword">{{ t('profile.changing') }}</span>
+              <span v-else>{{ t('profile.changePassword') }}</span>
             </button>
           </form>
 
-          <p v-else class="info-text">Click "Change" to update your password</p>
+          <p v-else class="info-text">{{ t('profile.changeHint') }}</p>
         </div>
       </div>
 

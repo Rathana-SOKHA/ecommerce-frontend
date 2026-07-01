@@ -5,7 +5,10 @@ import { useWishlistStore } from "../../stores/wishlist";
 import { useCartStore } from "../../stores/cart";
 import { useAuthStore } from "../../stores/auth";
 import MainLayout from "../../layouts/MainLayout.vue";
+import { PLACEHOLDER_IMAGE } from "../../utils/constants";
+import { useI18n } from "vue-i18n";
 
+const { t } = useI18n();
 const router = useRouter();
 const wishlist = useWishlistStore();
 const cart = useCartStore();
@@ -29,16 +32,16 @@ const wishlistItems = computed(() => wishlist.items);
 const handleRemove = async (productId) => {
   try {
     await wishlist.removeFromWishlist(productId);
-    window.showToast?.("Removed from wishlist", "success");
+    window.showToast?.(t('wishlist.removedFromWishlist'), "success");
   } catch (error) {
     console.error("Failed to remove from wishlist:", error);
-    window.showToast?.("Failed to remove item", "error");
+    window.showToast?.(t('wishlist.failedRemove'), "error");
   }
 };
 
 const handleAddToCart = async (productId) => {
   if (!auth.isLoggedIn) {
-    window.showToast?.("Please login first.", "warning");
+    window.showToast?.(t('wishlist.pleaseLogin'), "warning");
     router.push({ path: "/login", query: { redirect: "/wishlist" } });
     return;
   }
@@ -46,10 +49,10 @@ const handleAddToCart = async (productId) => {
   addingCartIds.add(productId);
   try {
     await cart.addToCart(productId, 1);
-    window.showToast?.("Added to cart!", "success");
+    window.showToast?.(t('wishlist.addedToCart'), "success");
   } catch (error) {
     console.error("Failed to add to cart:", error);
-    window.showToast?.("Failed to add to cart", "error");
+    window.showToast?.(t('wishlist.failedAddToCart'), "error");
   } finally {
     addingCartIds.delete(productId);
   }
@@ -59,6 +62,11 @@ const imageLoaded = ref({});
 const onImageLoad = (id) => {
   imageLoaded.value[id] = true;
 };
+
+const handleImageError = (id, e) => {
+  e.target.src = PLACEHOLDER_IMAGE;
+  imageLoaded.value[id] = true;
+};
 </script>
 
 <template>
@@ -66,10 +74,9 @@ const onImageLoad = (id) => {
     <div class="page">
       <div class="page-header">
         <div class="header-left">
-          <h1 class="page-title">Your Wishlist</h1>
+          <h1 class="page-title">{{ t('wishlist.title') }}</h1>
           <p class="page-subtitle">
-            {{ wishlistItems.length }}
-            {{ wishlistItems.length === 1 ? "item" : "items" }} saved
+            {{ t('wishlist.saved', { count: wishlistItems.length, items: wishlistItems.length === 1 ? t('wishlist.item') : t('wishlist.items') }) }}
           </p>
         </div>
         <RouterLink
@@ -80,14 +87,14 @@ const onImageLoad = (id) => {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 5v14M5 12h14" />
           </svg>
-          Browse More
+          {{ t('wishlist.browseMore') }}
         </RouterLink>
       </div>
 
       <!-- Loading -->
       <div v-if="loading" class="loading-state">
         <div class="spinner"></div>
-        <p>Loading wishlist...</p>
+        <p>{{ t('wishlist.loadingWishlist') }}</p>
       </div>
 
       <!-- Empty -->
@@ -97,10 +104,10 @@ const onImageLoad = (id) => {
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.62a5.5 5.5 0 0 0 0-7.78z"/>
           </svg>
         </div>
-        <h3>Your wishlist is empty</h3>
-        <p class="empty-sub">Save items you love by tapping the heart icon on any product.</p>
+        <h3>{{ t('wishlist.emptyTitle') }}</h3>
+        <p class="empty-sub">{{ t('wishlist.emptyDesc') }}</p>
         <RouterLink to="/products" class="btn-primary-action">
-          Discover Fruits
+          {{ t('wishlist.discoverFruits') }}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>
@@ -131,6 +138,7 @@ const onImageLoad = (id) => {
                 :class="{ loaded: imageLoaded[item.product?.id] }"
                 loading="lazy"
                 @load="onImageLoad(item.product?.id)"
+                @error="(e) => handleImageError(item.product?.id, e)"
               />
 
               <!-- Hover overlay -->
@@ -140,7 +148,7 @@ const onImageLoad = (id) => {
                     <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
                     <circle cx="12" cy="12" r="3" />
                   </svg>
-                  View Details
+                  {{ t('wishlist.viewDetails') }}
                 </span>
               </div>
 
@@ -150,14 +158,14 @@ const onImageLoad = (id) => {
                 :class="(item.product?.stock || 0) > 0 ? 'in-stock' : 'out-stock'"
               >
                 <span class="badge-dot"></span>
-                {{ (item.product?.stock || 0) > 0 ? "In Stock" : "Out of Stock" }}
+                {{ (item.product?.stock || 0) > 0 ? t('wishlist.inStock') : t('wishlist.outOfStock') }}
               </span>
 
               <!-- Remove button (floating) -->
               <button
                 class="remove-btn-floating"
                 @click.prevent="handleRemove(item.product?.id)"
-                title="Remove from wishlist"
+                :title="t('wishlist.removeFromWishlist')"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M18 6 6 18M6 6l12 12" />
@@ -183,7 +191,7 @@ const onImageLoad = (id) => {
                 v-if="(item.product?.stock || 0) > 0 && (item.product?.stock || 0) <= 5"
                 class="low-stock"
               >
-                Only {{ item.product?.stock }} left
+                {{ t('wishlist.onlyLeft', { count: item.product?.stock }) }}
               </span>
             </div>
 
@@ -214,7 +222,7 @@ const onImageLoad = (id) => {
                 <span>{{
                   addingCartIds.has(item.product?.id)
                     ? "Adding..."
-                    : "Add to Cart"
+                    : t('wishlist.addToCart')
                 }}</span>
               </button>
 

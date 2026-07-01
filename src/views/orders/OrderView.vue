@@ -1,9 +1,13 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import MainLayout from "../../layouts/MainLayout.vue";
 import { getOrders } from "../../api/order";
+import { getLocalOrders } from "../../utils/localOrders";
+import { PLACEHOLDER_IMAGE } from "../../utils/constants";
+import { useI18n } from "vue-i18n";
 
+const { t } = useI18n();
 const router = useRouter();
 const storageUrl = import.meta.env.VITE_STORAGE_URL;
 
@@ -11,15 +15,38 @@ const orders = ref([]);
 const loading = ref(false);
 const error = ref(null);
 
+const isQrPayment = (order) => {
+  return order?.payment_method?.toLowerCase() === 'qr';
+};
+
+const getPaymentBadge = (order) => {
+  if (isQrPayment(order)) {
+    return { label: 'QR', color: '#8b5cf6' };
+  }
+  return { label: 'COD', color: '#6b7280' };
+};
+
 const fetchOrders = async () => {
   loading.value = true;
   error.value = null;
   try {
     const response = await getOrders();
-    orders.value = response.data?.data || response.data?.orders || [];
+    // Vite dev server returns HTML (200) for unknown GET routes — treat as failure
+    if (typeof response.data === 'string') {
+      throw new Error();
+    }
+    const raw = response.data?.data?.data ?? response.data?.data ?? response.data?.orders ?? [];
+    orders.value = Array.isArray(raw) ? raw : [];
   } catch (err) {
-    error.value = err.response?.data?.message || err.message || "Failed to load orders";
     console.error(err);
+    // Backend unavailable — fall back to local orders
+    const localOrders = getLocalOrders();
+    if (localOrders.length > 0) {
+      orders.value = localOrders;
+    } else {
+      error.value = err.response?.data?.message || err.message || t('orders.loadFailed');
+      console.log('Fallback: no local orders found');
+    }
   } finally {
     loading.value = false;
   }
@@ -56,14 +83,14 @@ onMounted(fetchOrders);
   <MainLayout>
     <div class="page">
       <div class="page-header">
-        <h1 class="page-title">Order History</h1>
-        <p class="page-subtitle">{{ orders.length }} order{{ orders.length !== 1 ? 's' : '' }}</p>
+        <h1 class="page-title">{{ t('orders.title') }}</h1>
+        <p class="page-subtitle">{{ orders.length === 1 ? t('orders.ordersCount', { count: orders.length }) : t('orders.ordersCountPlural', { count: orders.length }) }}</p>
       </div>
 
       <!-- LOADING STATE -->
       <div v-if="loading" class="loading-state">
         <div class="spinner"></div>
-        <p>Loading orders...</p>
+        <p>{{ t('orders.loadingOrders') }}</p>
       </div>
 
       <!-- ERROR STATE -->
@@ -73,7 +100,7 @@ onMounted(fetchOrders);
           <path d="M12 8v4M12 16h.01" />
         </svg>
         <p>{{ error }}</p>
-        <button @click="fetchOrders" class="btn btn-primary">Retry</button>
+        <button @click="fetchOrders" class="btn btn-primary">{{ t('orders.retry') }}</button>
       </div>
 
       <!-- EMPTY STATE -->
@@ -82,25 +109,33 @@ onMounted(fetchOrders);
           <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
           <path d="M16 10a4 4 0 0 1-8 0" />
         </svg>
-        <h3>No orders yet</h3>
-        <p class="empty-sub">Start shopping to see your orders here</p>
-        <RouterLink to="/products" class="btn btn-primary">Browse Products</RouterLink>
+        <h3>{{ t('orders.emptyTitle') }}</h3>
+        <p class="empty-sub">{{ t('orders.emptyDesc') }}</p>
+        <RouterLink to="/products" class="btn btn-primary">{{ t('orders.browseProducts') }}</RouterLink>
       </div>
 
-      <!-- ORDERS LIST -->
-      <div v-else class="orders-list">
-        <div v-for="order in orders" :key="order.id" class="order-card">
+          <!-- ORDERS LIST -->
+      <div v-if="orders && Array.isArray(orders) && orders.length > 0" class="orders-list">
+        <div v-for="(order, index) in orders" :key="order?.id || index" class="order-card">
           <div class="order-header">
             <div class="order-info">
-              <span class="order-number">Order #{{ order.id }}</span>
-              <span class="order-date">{{ formatDate(order.created_at) }}</span>
+              <span class="order-number">{{ t('orders.orderNumber', { id: order.id || order._id }) }}</span>
+              <span class="order-date">{{ order.created_at ? formatDate(order.created_at) : formatDate(new Date()) }}</span>
             </div>
-            <span 
-              class="order-status" 
-              :style="{ backgroundColor: getStatusColor(order.status) }"
-            >
-              {{ order.status.charAt(0).toUpperCase() + order.status.slice(1) }}
-            </span>
+            <div class="order-badges">
+              <span 
+                class="payment-badge"
+                :style="{ backgroundColor: getPaymentBadge(order)?.color || '#6b7280' }"
+              >
+                {{ getPaymentBadge(order)?.label }}
+              </span>
+              <span 
+                class="order-status" 
+                :style="{ backgroundColor: getStatusColor(order.status) }"
+              >
+                {{ order.status ? order.status.charAt(0).toUpperCase() + order.status.slice(1) : '-' }}
+              </span>
+            </div>
           </div>
 
           <div class="order-items-preview">
@@ -113,6 +148,7 @@ onMounted(fetchOrders);
                 :src="`${storageUrl}/${item.product?.image}`" 
                 :alt="item.product?.name || 'Product'"
                 class="item-image"
+                @error="(e) => { e.target.src = PLACEHOLDER_IMAGE }"
               />
               <div class="item-details">
                 <span class="item-name">{{ item.product?.name || 'Product' }}</span>
@@ -120,17 +156,20 @@ onMounted(fetchOrders);
               </div>
             </div>
             <div v-if="(order.items || []).length > 3" class="more-items">
-              +{{ (order.items || []).length - 3 }} more
+              {{ t('orders.moreItems', { count: (order.items || []).length - 3 }) }}
             </div>
           </div>
 
           <div class="order-footer">
             <div class="order-total">
-              <span>Total:</span>
-              <span class="total-amount">${{ order.total_amount }}</span>
+              <span>{{ t('orders.total') }}</span>
+              <span class="total-amount">${{ order.total_amount || 0 }}</span>
             </div>
-            <button @click="viewOrderDetail(order.id)" class="btn btn-outline btn-sm">
-              View Details
+            <button 
+              @click="viewOrderDetail(order.id || order._id)" 
+              class="btn btn-outline btn-sm"
+            >
+              {{ t('orders.viewDetails') }}
             </button>
           </div>
         </div>
@@ -280,6 +319,21 @@ onMounted(fetchOrders);
 .order-date {
   font-size: 13px;
   color: var(--gray-500);
+}
+
+.order-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.payment-badge {
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  letter-spacing: 0.3px;
 }
 
 .order-status {

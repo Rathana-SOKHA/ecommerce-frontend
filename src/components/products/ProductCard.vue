@@ -5,6 +5,8 @@ import { useWishlistStore } from "../../stores/wishlist";
 import { useCartStore } from "../../stores/cart";
 import { useAuthStore } from "../../stores/auth";
 import CartPopup from "../common/CartPopup.vue";
+import { PLACEHOLDER_IMAGE } from "../../utils/constants";
+import { useI18n } from "vue-i18n";
 
 const wishlist = useWishlistStore();
 const cart = useCartStore();
@@ -12,6 +14,7 @@ const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
+const { t } = useI18n();
 const storageUrl = import.meta.env.VITE_STORAGE_URL;
 const addingToCart = ref(false);
 const addingToWishlist = ref(false);
@@ -30,10 +33,10 @@ const imageUrl = (image) => {
 
 const inStock = computed(() => Number(props.product.stock) > 0);
 const price = computed(() => Number(props.product.price || 0).toFixed(2));
-const isWishlisted = computed(() => wishlist.items.some((item) => item.id === props.product.id || item.product_id === props.product.id));
+const isWishlisted = computed(() => (wishlist.items || []).some((item) => item.id === props.product.id || item.product_id === props.product.id));
 
 const requireLogin = (message) => {
-  window.showToast(message, "warning");
+  window.showToast(message || t('productCard.loginRequired'), "warning");
   router.push({
     path: "/login",
     query: {
@@ -44,17 +47,17 @@ const requireLogin = (message) => {
 
 const handleAddToCart = async () => {
   if (!auth.isLoggedIn) {
-    requireLogin("Please login first to add products to your cart.");
+    requireLogin(t('productCard.loginRequired'));
     return;
   }
   if (!inStock.value || addingToCart.value) return;
   addingToCart.value = true;
   try {
     await cart.addToCart(props.product.id, 1);
-    cartPopup.value?.show('Added to Cart!', `${props.product.name} has been added to your cart.`);
+    cartPopup.value?.show(t('productCard.addedToCart'), t('productCard.addedToCartMsg', { name: props.product.name }));
   } catch (error) {
     console.error('Failed to add to cart:', error);
-    cartPopup.value?.show('Failed', 'Could not add the item to cart. Please try again.', 'error');
+    cartPopup.value?.show(t('productCard.failed'), t('productCard.failedCart'), 'error');
   } finally {
     addingToCart.value = false;
   }
@@ -62,17 +65,17 @@ const handleAddToCart = async () => {
 
 const handleAddToWishlist = async () => {
   if (!auth.isLoggedIn) {
-    requireLogin("Please login first to save products to your wishlist.");
+    requireLogin(t('productCard.loginRequiredWishlist'));
     return;
   }
   if (addingToWishlist.value) return;
   addingToWishlist.value = true;
   try {
     await wishlist.addToWishlist(props.product.id);
-    cartPopup.value?.show('Added to Wishlist!', `${props.product.name} has been added to your wishlist.`);
+    cartPopup.value?.show(t('productCard.addedToWishlist'), t('productCard.addedToWishlistMsg', { name: props.product.name }));
   } catch (error) {
     console.error('Failed to add to wishlist:', error);
-    cartPopup.value?.show('Failed', 'Could not add the item to wishlist. Please try again.', 'error');
+    cartPopup.value?.show(t('productCard.failed'), t('productCard.failedWishlist'), 'error');
   } finally {
     addingToWishlist.value = false;
   }
@@ -80,6 +83,11 @@ const handleAddToWishlist = async () => {
 
 const imageLoaded = ref(false);
 const onImageLoad = () => {
+  imageLoaded.value = true;
+};
+
+const handleImageError = (e) => {
+  e.target.src = PLACEHOLDER_IMAGE;
   imageLoaded.value = true;
 };
 </script>
@@ -97,6 +105,7 @@ const onImageLoad = () => {
             :class="{ loaded: imageLoaded }"
             loading="lazy"
             @load="onImageLoad"
+            @error="handleImageError"
           />
         </div>
         <div class="image-shimmer" v-if="!imageLoaded"></div>
@@ -108,7 +117,7 @@ const onImageLoad = () => {
               <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
               <circle cx="12" cy="12" r="3" />
             </svg>
-            Quick View
+            {{ t('productCard.quickView') }}
           </span>
         </div>
 
@@ -119,7 +128,7 @@ const onImageLoad = () => {
 
         <!-- Out of stock overlay -->
         <div class="out-of-stock-overlay" v-if="!inStock">
-          <span class="out-of-stock-text">Out of Stock</span>
+          <span class="out-of-stock-text">{{ t('productCard.outOfStock') }}</span>
         </div>
 
         <!-- Wishlist button -->
@@ -172,7 +181,7 @@ const onImageLoad = () => {
         <span class="price">${{ price }}</span>
         <span class="stock" :class="{ low: inStock && product.stock <= 5 }" v-if="inStock">
           <span class="stock-dot"></span>
-          {{ product.stock }} in stock
+          {{ t('productCard.inStock', { count: product.stock }) }}
         </span>
       </div>
 
@@ -189,9 +198,10 @@ const onImageLoad = () => {
           <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" />
         </svg>
         <span v-if="addingToCart" class="mini-spinner light"></span>
-        <span>{{ addingToCart ? "Adding..." : "Add to Cart" }}</span>
+        <span>{{ addingToCart ? t('productCard.adding') : t('productCard.addToCart') }}</span>
       </button>
     </div>
+
 
     <CartPopup ref="cartPopup" />
   </article>
