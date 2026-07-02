@@ -7,3 +7,7 @@ export const createPayment = async (data) => {
 export const checkPaymentStatus = async (paymentRef) => {
   return await api.get(`/payments/${paymentRef}/status`);
 };
+
+
+
+

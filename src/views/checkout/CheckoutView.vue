@@ -183,7 +183,7 @@ const handleRemoveReceipt = () => {
   receiptPreview.value = '';
 };
 
-const handleContinue = async () => {
+const handleSubmitReceipt = async () => {
   if (!receiptPreview.value) {
     window.showToast?.(t('checkout.receiptRequired'), 'warning');
     return;
@@ -501,12 +501,12 @@ onMounted(async () => {
 
               <!-- Actions -->
               <div class="qr-actions">
-                <button class="btn btn-primary qr-paid-btn" :disabled="uploadingReceipt || !receiptPreview" @click="handleContinue">
+                <button class="btn btn-primary qr-paid-btn" :disabled="uploadingReceipt || !receiptPreview" @click="handleSubmitReceipt">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M5 12h14M12 5l7 7-7 7" />
                   </svg>
                   <span v-if="uploadingReceipt">{{ t('checkout.processing') }}</span>
-                  <span v-else>{{ t('checkout.continueBtn') }}</span>
+                  <span v-else>{{ t('checkout.receiptSubmitBtn') }}</span>
                 </button>
                 <div v-if="!receiptPreview" class="btn-disabled-hint">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

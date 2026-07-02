@@ -88,10 +88,15 @@ const fetchReviews = async () => {
   try {
     const response = await getProductReviews(product.value.id);
     if (cancelled) return;
-    reviews.value = response.data.data || [];
+    // Unwrap nested response: { data: { data: [reviews] } } or { data: [reviews] } or [reviews]
+    let data = response.data?.data?.data || response.data?.data || response.data;
+    if (!Array.isArray(data) && data?.reviews) data = data.reviews;
+    if (!Array.isArray(data) && data?.data) data = data.data;
+    reviews.value = Array.isArray(data) ? data : [];
   } catch (err) {
     if (cancelled) return;
     console.error('Failed to load reviews:', err);
+    // Don't clear existing reviews on error — keep showing what we have
   } finally {
     if (!cancelled) loadingReviews.value = false;
   }
@@ -169,13 +174,27 @@ const handleSubmitReview = async () => {
   reviewError.value = '';
   submittingReview.value = true;
   try {
-    await createReview(product.value.id, {
+    const response = await createReview(product.value.id, {
       ...reviewForm.value,
       product_id: product.value.id
     });
+
+    // Optimistically add the new review to the local list so it appears immediately
+    const newReview = response.data?.data?.data || response.data?.data || response.data || {
+      id: 'temp-' + Date.now(),
+      rating: reviewForm.value.rating,
+      comment: reviewForm.value.comment.trim(),
+      user: auth.user ? { name: auth.user.name } : { name: t('productDetail.anonymous') },
+      created_at: new Date().toISOString()
+    };
+    reviews.value.unshift(newReview);
+
     reviewForm.value = { rating: 5, comment: '' };
     showReviewForm.value = false;
-    await fetchReviews();
+
+    // Try to fetch fresh reviews from the backend in the background
+    fetchReviews();
+
     popup.value?.show(t('productDetail.reviewSubmitted'), t('productDetail.reviewSuccess'));
   } catch (error) {
     const msg = error.response?.data?.message || t('productDetail.failedReview');
